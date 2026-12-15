@@ -5,21 +5,21 @@ public class Juego {
     private String nombre;
     private int jugadoresmin;
     private int jugadoresmax;
-    private int puntosVic;
+    private int puntosBase;
 
-    public Juego(int id, String nombre, int jugadoresmin, int jugadoresmax, int puntosVic) {
+    public Juego(int id, String nombre, int jugadoresmin, int jugadoresmax, int puntosBase) {
         setId(id);
         setNombre(nombre);
         setJugadoresmin(jugadoresmin);
         setJugadoresmax(jugadoresmax);
-        setPuntosVic(puntosVic);
+        setPuntosBase(puntosBase);
     }
 
-    public Juego(String nombre, int jugadoresmax, int jugadoresmin, int puntosVic) {
+    public Juego(String nombre, int jugadoresmax, int jugadoresmin, int puntosBase) {
         setNombre(nombre);
         setJugadoresmin(jugadoresmin);
         setJugadoresmax(jugadoresmax);
-        setPuntosVic(puntosVic);
+        setPuntosBase(puntosBase);
     }
 
     public int getId() {
@@ -54,11 +54,11 @@ public class Juego {
         this.jugadoresmax = jugadoresmax;
     }
 
-    public int getPuntosVic() {
-        return puntosVic;
+    public int getPuntosBase() {
+        return puntosBase;
     }
 
-    public void setPuntosVic(int puntosVic) {
-        this.puntosVic = puntosVic;
+    public void setPuntosBase(int puntosBase) {
+        this.puntosBase = puntosBase;
     }
 }
