@@ -1,7 +1,7 @@
 package pib.friendbreaker.model;
 
 import java.util.ArrayList;
-public class Partida {
+public abstract class Partida implements InterfaceMultiplicador {
     private int id;
     private Juego juego;
     private ArrayList<Jugador> Jugadores;
@@ -51,4 +51,6 @@ public class Partida {
     public void setEstado(String estado) {
         this.estado = estado;
     }
+
+    public abstract int calcularPtsRepartidos();
 }

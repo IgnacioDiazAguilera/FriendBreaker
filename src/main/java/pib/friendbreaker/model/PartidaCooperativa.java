@@ -33,4 +33,20 @@ public class PartidaCooperativa extends Partida{
     public void setDificultad(String dificultad) {
         this.dificultad = dificultad;
     }
+
+    @Override
+    public int calcularPtsRepartidos() {
+        return victoria? calcularPtsGanador()*(getJugadores().size()):cacularPtsPerdedor()*(getJugadores().size());
+    }
+
+    @Override
+    public int calcularPtsGanador() {
+        return getJuego().getPuntosBase();
+    }
+
+    @Override
+    public int cacularPtsPerdedor() {
+        return  (int) (getJuego().getPuntosBase()*0.1+0.5);
+        //el 0.5 es para que redonde, si es x.5 cortara el numero en x+1
+    }
 }

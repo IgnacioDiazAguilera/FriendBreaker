@@ -33,4 +33,23 @@ public class PartidaCompetitiva extends  Partida{
     public void setComentario(String comentario) {
         this.comentario = comentario;
     }
+
+    @Override
+    public int calcularPtsRepartidos() {
+        int pts=0;
+        pts=pts+cacularPtsPerdedor()*(getJugadores().size()-1);
+        pts=pts+calcularPtsGanador();
+        return pts;
+    }
+
+    @Override
+    public int calcularPtsGanador() {
+        return getJuego().getPuntosBase();
+    }
+
+    @Override
+    public int cacularPtsPerdedor() {
+        return  (int) (getJuego().getPuntosBase()*0.3+0.5);
+        //el 0.5 es para que redonde, si es x.5 cortara el numero en x+1
+    }
 }
