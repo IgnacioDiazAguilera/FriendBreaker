@@ -19,6 +19,7 @@ public class DaoJuego implements DaoInterface<Juego> {
     private String read ="SELECT * FROM `juego`";
     private String update ="UPDATE `juego` SET `nombre` = ?, `juga_min` = ?, `juga_max` = ?, `puntos_base` = ? WHERE `juego`.`id_juego` = ?";
     private String delete ="DELETE FROM juego WHERE `juego`.`id_juego` = ?";
+    private String contarPartidas ="SELECT COUNT(*) FROM `partida` WHERE `juego_id_juego` = ?";
 
 
     @Override
@@ -54,6 +55,7 @@ public class DaoJuego implements DaoInterface<Juego> {
                 ps.setInt(2,juego.getJugadoresmin());
                 ps.setInt(3,juego.getJugadoresmax());
                 ps.setInt(4,juego.getPuntosBase());
+                ps.executeUpdate();
             }
         } catch (SQLException e) {
             throw new RuntimeException(e);
@@ -69,6 +71,7 @@ public class DaoJuego implements DaoInterface<Juego> {
                 ps.setInt(3,juego.getJugadoresmax());
                 ps.setInt(4,juego.getPuntosBase());
                 ps.setInt(5,juego.getId());
+                ps.executeUpdate();
             }
         } catch (SQLException e) {
             throw new RuntimeException(e);
@@ -80,6 +83,23 @@ public class DaoJuego implements DaoInterface<Juego> {
         try (Connection connection = Conexion.getConnection()){
             try (PreparedStatement ps = connection.prepareStatement(delete)){
                 ps.setInt(1,id);
+                ps.executeUpdate();
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+
+    }
+
+    // cuantas partidas tiene un juego: para no eliminar un juego con partidas y para el descuento (R4)
+    public int contarPartidas(int idJuego) {
+        try (Connection connection = Conexion.getConnection()){
+            try (PreparedStatement ps = connection.prepareStatement(contarPartidas)){
+                ps.setInt(1,idJuego);
+                try (ResultSet rs =ps.executeQuery()){
+                    rs.next();
+                    return rs.getInt(1);
+                }
             }
         } catch (SQLException e) {
             throw new RuntimeException(e);

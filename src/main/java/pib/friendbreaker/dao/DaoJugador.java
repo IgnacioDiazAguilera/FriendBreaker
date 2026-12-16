@@ -17,9 +17,9 @@ public class DaoJugador implements DaoInterface<Jugador>{
     }
 
     private String create = "INSERT INTO `jugador`(`nickname`, `pts`, `prestigio`) VALUES (?,?,?)";
-    private String read ="SELECT * FROM `jugador``";
-    private String update ="UPDATE `jugador` SET `nickname`= ?,`pts`= ?,`prestigio`= ? WHERE ?";
-    private String delete ="DELETE FROM `jugador` WHERE ?";
+    private String read ="SELECT * FROM `jugador` ORDER BY `pts` DESC";
+    private String update ="UPDATE `jugador` SET `nickname`= ?,`pts`= ?,`prestigio`= ? WHERE `id_jugador` = ?";
+    private String delete ="DELETE FROM `jugador` WHERE `id_jugador` = ?";
 
 
     @Override
@@ -52,6 +52,7 @@ public class DaoJugador implements DaoInterface<Jugador>{
                 ps.setString(1,jugador.getNickname());
                 ps.setInt(2,jugador.getPts());
                 ps.setInt(3,jugador.getPrestigio());
+                ps.executeUpdate();
             }
         } catch (SQLException e) {
             throw new RuntimeException(e);
@@ -67,6 +68,7 @@ public class DaoJugador implements DaoInterface<Jugador>{
                 ps.setInt(2,jugador.getPts());
                 ps.setInt(3,jugador.getPrestigio());
                 ps.setInt(4,jugador.getId());
+                ps.executeUpdate();
             }
         } catch (SQLException e) {
             throw new RuntimeException(e);
@@ -79,6 +81,7 @@ public class DaoJugador implements DaoInterface<Jugador>{
         try (Connection connection = Conexion.getConnection()){
             try (PreparedStatement ps = connection.prepareStatement(delete)){
                 ps.setInt(1,id);
+                ps.executeUpdate();
             }
         } catch (SQLException e) {
             throw new RuntimeException(e);
