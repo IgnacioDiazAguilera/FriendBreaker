@@ -12,6 +12,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class DaoJugador implements DaoInterface<Jugador>{
+
+    public DaoJugador() {
+    }
+
     private String create = "INSERT INTO `jugador`(`nickname`, `pts`, `prestigio`) VALUES (?,?,?)";
     private String read ="SELECT * FROM `jugador``";
     private String update ="UPDATE `jugador` SET `nickname`= ?,`pts`= ?,`prestigio`= ? WHERE ?";

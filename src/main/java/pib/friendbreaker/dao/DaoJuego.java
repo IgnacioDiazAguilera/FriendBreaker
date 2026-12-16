@@ -11,6 +11,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class DaoJuego implements DaoInterface<Juego> {
+
+    public DaoJuego() {
+    }
+
     private String create = "INSERT INTO `juego` (`nombre`, `juga_min`, `juga_max`, `puntos_base`) VALUES (?, ?, ?, ?)";
     private String read ="SELECT * FROM `juego`";
     private String update ="UPDATE `juego` SET `nombre` = ?, `juga_min` = ?, `juga_max` = ?, `puntos_base` = ? WHERE `juego`.`id_juego` = ?";
