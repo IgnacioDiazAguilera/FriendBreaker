@@ -33,6 +33,9 @@ public abstract class Partida implements InterfaceMultiplicador {
     }
 
     public void setJuego(Juego juego) {
+        if (juego == null) {
+            throw new IllegalArgumentException("Debe de seleccionar un juego");
+        }
         this.juego = juego;
     }
 
@@ -41,16 +44,30 @@ public abstract class Partida implements InterfaceMultiplicador {
     }
 
     public void setJugadores(ArrayList<Jugador> jugadores) {
-        Jugadores = jugadores;
+        if (jugadores == null) {
+            throw new IllegalArgumentException("ERROR: Debe de seleccionar jugadores");
+        }
+        if (jugadores.size() < juego.getJugadoresmin() || jugadores.size() > juego.getJugadoresmax()) {
+            throw new IllegalArgumentException("La cantidad de jugadores debe de estar entre " + juego.getJugadoresmin() + " y " + juego.getJugadoresmax());
+        }
+        this.Jugadores = jugadores;
     }
+
 
     public String getEstado() {
         return estado;
     }
 
     public void setEstado(String estado) {
+        if (estado == null || estado.isBlank()) {
+            throw new IllegalArgumentException("ERROR: Debes de selecionar un estado");
+
+        }
         this.estado = estado;
     }
 
     public abstract int calcularPtsRepartidos();
+
 }
+
+

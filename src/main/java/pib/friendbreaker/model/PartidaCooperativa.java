@@ -14,8 +14,8 @@ public class PartidaCooperativa extends Partida{
 
     public PartidaCooperativa(Juego juego, ArrayList<Jugador> jugadores, String estado, boolean victoria, String dificultad) {
         super(juego, jugadores, estado);
-        this.victoria = victoria;
-        this.dificultad = dificultad;
+        setVictoria(victoria);
+        setDificultad(dificultad);
     }
 
     public boolean isVictoria() {
@@ -31,6 +31,9 @@ public class PartidaCooperativa extends Partida{
     }
 
     public void setDificultad(String dificultad) {
+        if (dificultad == null || dificultad.isBlank()){
+            throw new IllegalArgumentException("La dificultad es obligatoria");
+        }
         this.dificultad = dificultad;
     }
 

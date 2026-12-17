@@ -23,6 +23,18 @@ public class PartidaCompetitiva extends  Partida{
     }
 
     public void setGanador(Jugador ganador) {
+        if(ganador != null){
+            boolean participa = false;
+            for (Jugador j : getJugadores()){
+                if(j.getId() == ganador.getId()){
+                    participa = true;
+                    break;
+                }
+            }
+            if (!participa){
+                throw new IllegalArgumentException("El ganador debe de ser uno de los participantes");
+            }
+        }
         this.ganador = ganador;
     }
 
@@ -31,6 +43,11 @@ public class PartidaCompetitiva extends  Partida{
     }
 
     public void setComentario(String comentario) {
+        if (comentario != null){
+            if(comentario.length() > 200){
+                throw new IllegalArgumentException("La descripcion debe de tener máximo 200 caracteres");
+            }
+        }
         this.comentario = comentario;
     }
 
