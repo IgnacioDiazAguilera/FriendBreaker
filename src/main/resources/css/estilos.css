@@ -1,0 +1,195 @@
+/* =========================================================================
+   1. CONTENEDOR RAÍZ (AnchorPane, BorderPane, VBox, HBox)
+   ========================================================================= */
+
+/** Fondo principal aplicado al nodo raíz de cada archivo FXML */
+.root {
+    -fx-background-color: #071324;
+}
+
+
+/* =========================================================================
+   2. ETIQUETAS DE TEXTO (Label)
+   ========================================================================= */
+
+/** Estilo global para todos los Label de la interfaz */
+.label {
+    -fx-text-fill: #ffffff;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+}
+
+/** Clase personalizada (Style Class en Scene Builder) para el título principal */
+.titulo-bakan {
+    -fx-font-family: "Impact", "Arial Black", sans-serif;
+    -fx-font-size: 48px;
+    -fx-font-weight: bold;
+    -fx-text-fill: linear-gradient(to bottom, #ff3b3b, #b30000);
+}
+
+
+/* =========================================================================
+   3. BOTONES (Button)
+   ========================================================================= */
+
+/** Estado normal de todos los botones (menú principal y ToolBar) */
+.button {
+    -fx-background-color: #55616B;
+    -fx-text-fill: #ffffff;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 6px;
+    -fx-padding: 8px 18px;
+    -fx-cursor: hand;
+}
+
+/** Efecto visual al pasar el cursor por encima de un botón */
+.button:hover {
+    -fx-background-color: #275291;
+    -fx-border-color: #6ea8fe;
+    -fx-border-radius: 6px;
+}
+
+
+/* =========================================================================
+   4. SELECTORES DESPLEGABLES (ComboBox y MenuButton)
+   ========================================================================= */
+
+/** Caja principal cerrada del MenuButton (Jugadores) y los ComboBox */
+.menu-button,
+.combo-box {
+    -fx-background-color: #55616B;
+    -fx-background-radius: 6px;
+    -fx-border-radius: 6px;
+    -fx-cursor: hand;
+}
+
+/** Resaltado al pasar el cursor sobre el ComboBox o MenuButton */
+.menu-button:hover,
+.combo-box:hover {
+    -fx-background-color: #275291;
+    -fx-border-color: #6ea8fe;
+}
+
+/** Texto seleccionado o promptText visible dentro del botón cerrado */
+.menu-button .label,
+.combo-box .list-cell {
+    -fx-text-fill: #ffffff;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+}
+
+/** Icono de flecha desplegable a la derecha del control */
+.menu-button .arrow,
+.combo-box .arrow {
+    -fx-background-color: #ffffff;
+}
+
+
+/* =========================================================================
+   5. MENÚS EMERGENTES Y LISTAS DESPLEGABLES (Popup de ComboBox y MenuButton)
+   ========================================================================= */
+
+/** Contenedor flotante que se abre al hacer clic en MenuButton o ComboBox */
+.context-menu,
+.combo-box-popup .list-view {
+    -fx-background-color: #0b1c36;
+    -fx-border-color: #55616B;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+    -fx-padding: 4px;
+}
+
+/** Opciones individuales dentro de la lista del ComboBox */
+.combo-box-popup .list-cell {
+    -fx-background-color: #0b1c36;
+    -fx-text-fill: #ffffff;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+}
+
+/** Resaltado de la opción sobre la que está el cursor o el foco */
+.menu-item:focused,
+.combo-box-popup .list-cell:hover {
+    -fx-background-color: #275291;
+}
+
+
+/* =========================================================================
+   6. CASILLAS DE VERIFICACIÓN (CheckBox)
+   ========================================================================= */
+
+/** Estilo de los CheckBox (mismo tamaño de texto que los ComboBox) */
+.check-box {
+    -fx-text-fill: #ffffff;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+}
+
+
+/* =========================================================================
+   7. BARRA DE HERRAMIENTAS SUPERIOR (ToolBar)
+   ========================================================================= */
+
+/** Contenedor superior de botones de acción (Agregar, Eliminar, Volver, etc.) */
+.tool-bar {
+    -fx-background-color: #0b1c36;
+    -fx-border-color: transparent transparent #55616B transparent;
+    -fx-border-width: 0 0 1.5px 0;
+    -fx-padding: 6px 12px;
+    -fx-spacing: 8px;
+}
+
+
+/* =========================================================================
+   8. TABLAS DE DATOS (TableView y TableColumn)
+   ========================================================================= */
+
+/** Contenedor y borde exterior de toda la tabla */
+.table-view {
+    -fx-background-color: #10203a;
+    -fx-border-color: #2b4c7e;
+    -fx-border-radius: 6px;
+}
+
+/** Barra superior donde van los títulos de las columnas */
+.table-view .column-header-background,
+.table-view .column-header {
+    -fx-background-color: #1b3358;
+}
+
+/** Texto de los encabezados de cada TableColumn */
+.table-view .column-header .label {
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+}
+
+/** Fondo base de cada fila de datos */
+.table-row-cell {
+    -fx-background-color: #10203a;
+}
+
+/** Color del texto dentro de cada celda */
+.table-cell {
+    -fx-text-fill: white;
+}
+
+/** Resaltado global cuando el usuario selecciona una fila en cualquier TableView */
+.table-row-cell:selected {
+    -fx-background-color: #2563eb;
+}
+
+.text-field {
+    -fx-background-color: #10203a;
+    -fx-text-fill: #ffffff;
+    -fx-prompt-text-fill: #94a3b8;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 6px;
+    -fx-border-color: #55616B;
+    -fx-border-width: 1.5px;
+    -fx-border-radius: 6px;
+    -fx-padding: 8px 12px;
+    -fx-highlight-fill: #2563eb;
+    -fx-highlight-text-fill: #ffffff;
+}
