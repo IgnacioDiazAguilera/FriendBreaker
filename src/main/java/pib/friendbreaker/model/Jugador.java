@@ -16,7 +16,7 @@ public class Jugador {
     public Jugador(String nickname, int pts, int prestigio) {
         setNickname(nickname);
         setPts(pts);
-        setPrestigio(prestigio);;
+        setPrestigio(prestigio);
     }
 
     public int getId() {
@@ -32,6 +32,12 @@ public class Jugador {
     }
 
     public void setNickname(String nickname) {
+        if(nickname == null || nickname.isBlank()){
+            throw new IllegalArgumentException("ERROR: Nickname no puede ir vacío");
+        }
+        if (nickname.length() > 30){
+            throw new IllegalArgumentException("ERROR: Nickname no puede superar los 30 caracteres");
+        }
         this.nickname = nickname;
     }
 
@@ -40,6 +46,9 @@ public class Jugador {
     }
 
     public void setPts(int pts) {
+        if (pts < 0){
+            throw new IllegalArgumentException("ERROR: Los puntos no pueden ser negativos");
+        }
         this.pts = pts;
     }
 
@@ -48,6 +57,9 @@ public class Jugador {
     }
 
     public void setPrestigio(int prestigio) {
+        if(prestigio < 0){
+            throw new IllegalArgumentException("ERROR: El prestigio no puede ser negativo");
+        }
         this.prestigio = prestigio;
     }
 }
