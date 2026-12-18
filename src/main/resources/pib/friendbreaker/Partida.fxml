@@ -46,7 +46,7 @@
                         <MenuButton fx:id="menuJugadores" maxWidth="Infinity" mnemonicParsing="false" text="Seleccionar Jugadores" />
                         <ComboBox fx:id="cbGanador" maxWidth="Infinity" promptText="Ganador" />
                         <ComboBox fx:id="cbDificultad" maxWidth="Infinity" promptText="Dificultad" />
-                        <TextArea fx:id="txtComentario" managed="false" maxWidth="Infinity" prefHeight="80.0" promptText="Comentario" visible="false" wrapText="true" />
+                        <TextArea fx:id="txtComentario" managed="false" maxWidth="Infinity" prefHeight="80.0" promptText="Comentario" stylesheets="@../../css/estilos.css" visible="false" wrapText="true" />
                     </children>
                 </VBox>
                 <TableView fx:id="tablaPartidas" HBox.hgrow="ALWAYS">
