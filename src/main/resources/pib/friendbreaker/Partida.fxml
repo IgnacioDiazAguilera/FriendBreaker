@@ -9,6 +9,7 @@
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
 <?import javafx.scene.control.TextArea?>
+<?import javafx.scene.control.TextField?>
 <?import javafx.scene.control.ToolBar?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
@@ -25,6 +26,7 @@
                 <Button fx:id="btnAplicarCambios" mnemonicParsing="false" onAction="#aplicarCambios" prefHeight="36.0" prefWidth="120.0" text="Aplicar cambios" />
                 <Button fx:id="btnCancelar" mnemonicParsing="false" onAction="#cancelarSeleccion" prefHeight="36.0" prefWidth="100.0" text="Cancelar" />
                 <Pane HBox.hgrow="ALWAYS" />
+                <TextField fx:id="txtBuscar" prefHeight="36.0" prefWidth="170.0" promptText="Buscar por juego..." />
                 <ComboBox fx:id="cbFiltroTipo" prefHeight="36.0" prefWidth="130.0" />
                 <Button mnemonicParsing="false" onAction="#volverMenuPrincipal" prefHeight="36.0" prefWidth="90.0" text="Volver" />
             </items>

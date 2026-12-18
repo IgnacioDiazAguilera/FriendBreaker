@@ -29,6 +29,7 @@ public class PartidaController {
     @FXML private Button btnAplicarCambios;
     @FXML private Button btnCancelar;
     @FXML private ComboBox<String> cbFiltroTipo;
+    @FXML private TextField txtBuscar;
 
     @FXML private ComboBox<String> idTipoJuego;
     @FXML private ComboBox<String> cbEstado;
@@ -174,6 +175,10 @@ public class PartidaController {
         cbFiltroTipo.setItems(FXCollections.observableArrayList(FILTRO_AMBOS, TIPO_COMPETITIVO, TIPO_COOPERATIVO));
         cbFiltroTipo.setValue(FILTRO_AMBOS);
         cbFiltroTipo.valueProperty().addListener((obs, anterior, nuevoValor) -> {
+            tablaPartidas.getSelectionModel().clearSelection();
+            aplicarFiltroTabla();
+        });
+        txtBuscar.textProperty().addListener((obs, anterior, nuevoValor) -> {
             tablaPartidas.getSelectionModel().clearSelection();
             aplicarFiltroTabla();
         });
@@ -724,18 +729,42 @@ public class PartidaController {
         }
     }
 
+    // I3: muestra solo las partidas que cumplen el tipo elegido Y la búsqueda (RF3)
     private void aplicarFiltroTabla() {
         String filtro = cbFiltroTipo.getValue();
+        String texto = txtBuscar.getText();
         ArrayList<Partida> filtradas = new ArrayList<>();
 
         for (Partida partida : partidasGuardadas) {
-            boolean mostrar = filtro == null
-                    || FILTRO_AMBOS.equals(filtro)
-                    || (TIPO_COMPETITIVO.equals(filtro) && partida instanceof PartidaCompetitiva)
-                    || (TIPO_COOPERATIVO.equals(filtro) && partida instanceof PartidaCooperativa);
+            // 1) ¿Cumple el tipo?
+            boolean cumpleTipo = false;
+            if (filtro == null || FILTRO_AMBOS.equals(filtro)) {
+                cumpleTipo = true;
+            }
+            if (TIPO_COMPETITIVO.equals(filtro)) {
+                if (partida instanceof PartidaCompetitiva) {
+                    cumpleTipo = true;
+                }
+            }
+            if (TIPO_COOPERATIVO.equals(filtro)) {
+                if (partida instanceof PartidaCooperativa) {
+                    cumpleTipo = true;
+                }
+            }
 
-            if (mostrar) {
-                filtradas.add(partida);
+            // 2) ¿Cumple la búsqueda? (por nombre del juego, RF3)
+            boolean cumpleBusqueda = false;
+            if (texto == null || texto.isBlank()) {
+                cumpleBusqueda = true;
+            } else if (partida.getJuego().getNombre().toLowerCase().contains(texto.toLowerCase())) {
+                cumpleBusqueda = true;
+            }
+
+            // 3) Se muestra solo si cumple las dos
+            if (cumpleTipo) {
+                if (cumpleBusqueda) {
+                    filtradas.add(partida);
+                }
             }
         }
 
