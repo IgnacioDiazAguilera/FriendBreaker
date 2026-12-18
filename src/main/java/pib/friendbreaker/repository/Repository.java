@@ -35,6 +35,9 @@ public class Repository {
     public void eliminarJuego(int id){
         daoJuego.eliminar(id);
     }
+    public int contarPartidasJuego(int idJuego){
+        return daoJuego.contarPartidas(idJuego);
+    }
 
 
     public List<Jugador> listarJugadores(){
