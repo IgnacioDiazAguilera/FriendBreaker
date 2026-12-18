@@ -13,14 +13,14 @@ import pib.friendbreaker.model.PartidaCooperativa;
 import java.util.List;
 
 public class Repository {
-    DaoJuego daoJuego;
-    DaoInterface<Jugador> daoJugador;
-    DaoInterface<Partida> daoPartida;
+    private DaoJuego daoJuego;
+    private DaoInterface<Jugador> daoJugador;
+    private DaoInterface<Partida> daoPartida;
 
     public Repository() {
-        daoJuego= new DaoJuego();
-        daoJugador=new DaoJugador();
-        daoPartida= new DaoPartida();
+        daoJuego = new DaoJuego();
+        daoJugador = new DaoJugador();
+        daoPartida = new DaoPartida();
     }
 
     public List<Juego> listarJuegos(){
@@ -52,7 +52,6 @@ public class Repository {
     public void eliminarJugador(int id){
         daoJugador.eliminar(id);
     }
-
 
 
     public List<Partida> listarPartidas(){
@@ -124,10 +123,4 @@ public class Repository {
             }
         }
     }
-
-
-
-
-
-
 }
