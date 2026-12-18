@@ -28,6 +28,7 @@ public class PartidaController {
     @FXML private Button btnEliminar;
     @FXML private Button btnAplicarCambios;
     @FXML private Button btnCancelar;
+    @FXML private ComboBox<String> cbFiltroTipo;
 
     @FXML private ComboBox<String> idTipoJuego;
     @FXML private ComboBox<Juego> cbJuego;
@@ -44,6 +45,7 @@ public class PartidaController {
     @FXML private Label lblEstadoEdicion;
 
     // 2. Opciones y estado
+    private static final String FILTRO_AMBOS = "Ambos";
     private static final String TIPO_COMPETITIVO = "Competitivo";
     private static final String TIPO_COOPERATIVO = "Cooperativo";
 
@@ -63,6 +65,7 @@ public class PartidaController {
     public void initialize() {
         configurarTabla();
         configurarComboBoxes();
+        configurarFiltroTipo();
         cargarCatalogos();
         configurarSeleccionTabla();
         configurarListenersDeCambios();
@@ -97,24 +100,11 @@ public class PartidaController {
 
         tablaPartidas.setRowFactory(tv -> {
             TableRow<Partida> row = new TableRow<>();
-
-            Runnable actualizarEstiloFila = () -> {
-                if (row.isEmpty() || !row.isSelected()) {
-                    row.setStyle("");
-                } else {
-                    row.setStyle("-fx-background-color: #2563eb; -fx-border-color: #93c5fd; -fx-border-width: 0 0 0 4;");
-                }
-            };
-
-            row.selectedProperty().addListener((obs, oldVal, newVal) -> actualizarEstiloFila.run());
-            row.emptyProperty().addListener((obs, oldVal, newVal) -> actualizarEstiloFila.run());
-
             row.setOnMouseClicked(event -> {
                 if (row.isEmpty()) {
                     tablaPartidas.getSelectionModel().clearSelection();
                 }
             });
-
             return row;
         });
     }
@@ -123,6 +113,7 @@ public class PartidaController {
         configurarComboBox(idTipoJuego, s -> s);
         configurarComboBox(cbJuego, Juego::getNombre);
         configurarComboBox(cbGanador, Jugador::getNickname);
+        configurarComboBox(cbFiltroTipo, s -> s);
     }
 
     private <T> void configurarComboBox(ComboBox<T> combo, Function<T, String> textoItem) {
@@ -140,6 +131,15 @@ public class PartidaController {
                 super.updateItem(item, empty);
                 setText(empty || item == null ? combo.getPromptText() : textoItem.apply(item));
             }
+        });
+    }
+
+    private void configurarFiltroTipo() {
+        cbFiltroTipo.setItems(FXCollections.observableArrayList(FILTRO_AMBOS, TIPO_COMPETITIVO, TIPO_COOPERATIVO));
+        cbFiltroTipo.setValue(FILTRO_AMBOS);
+        cbFiltroTipo.valueProperty().addListener((obs, anterior, nuevoValor) -> {
+            tablaPartidas.getSelectionModel().clearSelection();
+            aplicarFiltroTabla();
         });
     }
 
@@ -297,7 +297,7 @@ public class PartidaController {
 
     @FXML
     private void borrarPartida(ActionEvent event) {
-        if (partidaSeleccionada == null || !confirmarEliminacion(partidaSeleccionada.getId())) {
+        if (partidaSeleccionada == null) {
             return;
         }
 
@@ -309,15 +309,6 @@ public class PartidaController {
         } catch (RuntimeException e) {
             mostrarError("No se pudo eliminar la partida", e.getMessage());
         }
-    }
-
-    private boolean confirmarEliminacion(int idPartida) {
-        Alert confirmacion = new Alert(Alert.AlertType.CONFIRMATION);
-        confirmacion.setTitle("Confirmar eliminación");
-        confirmacion.setHeaderText("¿Eliminar la partida " + idPartida + "?");
-        confirmacion.setContentText("Esta acción quitará la partida de la base de datos.");
-        Optional<ButtonType> respuesta = confirmacion.showAndWait();
-        return respuesta.isPresent() && respuesta.get() == ButtonType.OK;
     }
 
     @FXML
@@ -517,11 +508,29 @@ public class PartidaController {
         try {
             partidasGuardadas.clear();
             partidasGuardadas.addAll(repository.listarPartidas());
-            tablaPartidas.getItems().setAll(partidasGuardadas);
+            aplicarFiltroTabla();
         } catch (RuntimeException e) {
             System.err.println("No se pudieron cargar las partidas: " + e.getMessage());
             tablaPartidas.getItems().clear();
         }
+    }
+
+    private void aplicarFiltroTabla() {
+        String filtro = cbFiltroTipo.getValue();
+        ArrayList<Partida> filtradas = new ArrayList<>();
+
+        for (Partida partida : partidasGuardadas) {
+            boolean mostrar = filtro == null
+                    || FILTRO_AMBOS.equals(filtro)
+                    || (TIPO_COMPETITIVO.equals(filtro) && partida instanceof PartidaCompetitiva)
+                    || (TIPO_COOPERATIVO.equals(filtro) && partida instanceof PartidaCooperativa);
+
+            if (mostrar) {
+                filtradas.add(partida);
+            }
+        }
+
+        tablaPartidas.getItems().setAll(filtradas);
     }
 
     private void mostrarError(String titulo, String mensaje) {

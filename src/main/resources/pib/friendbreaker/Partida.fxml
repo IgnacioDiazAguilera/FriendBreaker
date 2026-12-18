@@ -24,6 +24,7 @@
                 <Button fx:id="btnAplicarCambios" mnemonicParsing="false" onAction="#aplicarCambios" prefHeight="36.0" prefWidth="120.0" text="Aplicar cambios" />
                 <Button fx:id="btnCancelar" mnemonicParsing="false" onAction="#cancelarSeleccion" prefHeight="36.0" prefWidth="100.0" text="Cancelar" />
                 <Pane HBox.hgrow="ALWAYS" />
+                <ComboBox fx:id="cbFiltroTipo" prefHeight="36.0" prefWidth="130.0" />
                 <Button mnemonicParsing="false" onAction="#volverMenuPrincipal" prefHeight="36.0" prefWidth="90.0" text="Volver" />
             </items>
         </ToolBar>
