@@ -8,6 +8,8 @@ import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
+import pib.friendbreaker.model.Jugador;
+import pib.friendbreaker.repository.Repository;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -15,42 +17,25 @@ import java.util.Objects;
 
 public class JugadoresController {
 
-    // =========================================================================
-    // 1. COMPONENTES DE LA INTERFAZ (@FXML)
-    // =========================================================================
-
-    // Botones de la barra de herramientas (ToolBar)
+    // 1. Componentes @FXML
     @FXML private Button btnAgregar;
     @FXML private Button btnEliminar;
     @FXML private Button btnAplicarCambios;
     @FXML private Button btnCancelar;
 
-    // Controles del formulario de registro/edición
     @FXML private TextField txtNickname;
 
-    // Tabla de jugadores y sus columnas
-    @FXML private TableView<JugadorTemporal> tablaJugadores;
-    @FXML private TableColumn<JugadorTemporal, String> colNickname;
+    @FXML private TableView<Jugador> tablaJugadores;
+    @FXML private TableColumn<Jugador, String> colNickname;
 
-    // =========================================================================
-    // 2. MODELO TEMPORAL Y ESTADO EN MEMORIA
-    // =========================================================================
+    // 2. Estado
+    private final Repository repository = new Repository();
+    private final ArrayList<Jugador> jugadoresGuardados = new ArrayList<>();
 
-    /** Estructura inmutable que representa cada jugador guardado en memoria. */
-    public record JugadorTemporal(String nickname) {}
+    private Jugador jugadorSeleccionado = null;
+    private boolean cargandoDatos = false;
 
-    private final ArrayList<JugadorTemporal> jugadoresGuardados = new ArrayList<>();
-
-    private JugadorTemporal jugadorSeleccionado = null;
-    private boolean cargandoDatos = false; // Evita disparar validaciones mientras se rellena el formulario
-
-    // =========================================================================
-    // 3. INICIALIZACIÓN Y CONFIGURACIÓN DE LA VISTA
-    // =========================================================================
-
-    /**
-     * Punto de entrada automático al cargar Jugadores.fxml.
-     */
+    // 3. Inicialización
     @FXML
     public void initialize() {
         configurarTabla();
@@ -60,15 +45,13 @@ public class JugadoresController {
         volverAModoAgregar();
     }
 
-    /**
-     * Vincula la columna con JugadorTemporal y limpia la selección al hacer clic en una fila vacía.
-     * Llamada desde: initialize()
-     */
     private void configurarTabla() {
-        colNickname.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().nickname()));
+        colNickname.setCellValueFactory(data ->
+                new SimpleStringProperty(data.getValue().getNickname())
+        );
 
         tablaJugadores.setRowFactory(tv -> {
-            TableRow<JugadorTemporal> row = new TableRow<>();
+            TableRow<Jugador> row = new TableRow<>();
             row.setOnMouseClicked(event -> {
                 if (row.isEmpty()) {
                     tablaJugadores.getSelectionModel().clearSelection();
@@ -78,11 +61,6 @@ public class JugadoresController {
         });
     }
 
-    /**
-     * Escucha la selección de filas en la tabla para alternar entre modo Agregar y modo Edición.
-     * Llamada desde: initialize()
-     * Usa internamente: volverAModoAgregar(), cargarJugadorEnFormulario(), mostrarBoton()
-     */
     private void configurarSeleccionTabla() {
         tablaJugadores.getSelectionModel().selectedItemProperty().addListener((obs, anterior, nuevaSeleccion) -> {
             if (nuevaSeleccion == null) {
@@ -99,11 +77,12 @@ public class JugadoresController {
         });
     }
 
-    /**
-     * Escucha cambios en el campo de texto para validar y detectar ediciones en tiempo real.
-     * Llamada desde: initialize()
-     * Usa internamente: actualizarEstadoRegistro(), verificarCambios()
-     */
+    private void cargarJugadorEnFormulario(Jugador jugador) {
+        cargandoDatos = true;
+        txtNickname.setText(jugador.getNickname());
+        cargandoDatos = false;
+    }
+
     private void configurarListenersDeCambios() {
         txtNickname.textProperty().addListener((obs, oldVal, newVal) -> {
             if (!cargandoDatos) {
@@ -113,74 +92,80 @@ public class JugadoresController {
         });
     }
 
-    // =========================================================================
-    // 4. EVENTOS DE LOS BOTONES (@FXML)
-    // =========================================================================
+    private void verificarCambios() {
+        if (cargandoDatos || jugadorSeleccionado == null) {
+            return;
+        }
 
-    /**
-     * Registra un nuevo jugador en la lista temporal y limpia el formulario.
-     * Usa internamente: formularioValido(), actualizarTabla(), limpiarFormulario(), actualizarEstadoRegistro()
-     */
+        String nicknameActual = txtNickname.getText() != null ? txtNickname.getText().trim() : "";
+        boolean huboCambio = !Objects.equals(nicknameActual, jugadorSeleccionado.getNickname());
+
+        mostrarBoton(btnAplicarCambios, huboCambio && formularioValido());
+    }
+
+    // 4. Acciones de botones
     @FXML
     private void agregarJugador(ActionEvent event) {
         if (!formularioValido()) {
             return;
         }
 
-        String nickname = txtNickname.getText().trim();
-        jugadoresGuardados.add(new JugadorTemporal(nickname));
-
-        actualizarTabla();
-        limpiarFormulario();
-        actualizarEstadoRegistro();
+        try {
+            String nickname = txtNickname.getText().trim();
+            repository.insertarJugador(new Jugador(nickname, 0, 0));
+            actualizarTabla();
+            limpiarFormulario();
+            actualizarEstadoRegistro();
+        } catch (RuntimeException e) {
+            mostrarError("No se pudo agregar el jugador", e.getMessage());
+        }
     }
 
-    /**
-     * Guarda la modificación del nickname sobre el jugador seleccionado.
-     * Usa internamente: formularioValido(), actualizarTabla(), volverAModoAgregar()
-     */
     @FXML
     private void aplicarCambios(ActionEvent event) {
         if (jugadorSeleccionado == null || !formularioValido()) {
             return;
         }
 
-        String nickname = txtNickname.getText().trim();
-        int indice = jugadoresGuardados.indexOf(jugadorSeleccionado);
-
-        if (indice != -1) {
-            jugadoresGuardados.set(indice, new JugadorTemporal(nickname));
+        try {
+            String nickname = txtNickname.getText().trim();
+            Jugador actualizado = new Jugador(
+                    jugadorSeleccionado.getId(),
+                    nickname,
+                    jugadorSeleccionado.getPts(),
+                    jugadorSeleccionado.getPrestigio()
+            );
+            repository.actualizarJugador(actualizado);
             actualizarTabla();
+            tablaJugadores.getSelectionModel().clearSelection();
             volverAModoAgregar();
+        } catch (RuntimeException e) {
+            mostrarError("No se pudo actualizar el jugador", e.getMessage());
         }
     }
 
-    /**
-     * Elimina el jugador seleccionado de la lista temporal.
-     * Usa internamente: actualizarTabla(), volverAModoAgregar()
-     */
     @FXML
     private void borrarJugador(ActionEvent event) {
         if (jugadorSeleccionado == null) {
             return;
         }
 
-        jugadoresGuardados.remove(jugadorSeleccionado);
-        actualizarTabla();
-        volverAModoAgregar();
+        try {
+            repository.eliminarJugador(jugadorSeleccionado.getId());
+            actualizarTabla();
+            tablaJugadores.getSelectionModel().clearSelection();
+            volverAModoAgregar();
+        } catch (RuntimeException e) {
+            mostrarError("No se pudo eliminar el jugador", e.getMessage());
+        }
     }
 
-    /**
-     * Deselecciona la fila activa en la tabla y vuelve al modo Agregar.
-     */
+
     @FXML
     private void cancelarSeleccion(ActionEvent event) {
         tablaJugadores.getSelectionModel().clearSelection();
     }
 
-    /**
-     * Regresa a la pantalla del menú principal conservando el tamaño actual de la ventana.
-     */
     @FXML
     private void volverMenuPrincipal(ActionEvent event) {
         try {
@@ -194,15 +179,7 @@ public class JugadoresController {
         }
     }
 
-    // =========================================================================
-    // 5. LÓGICA DE NEGOCIO, VALIDACIONES Y CONTROL DE ESTADO
-    // =========================================================================
-
-    /**
-     * Restaura la barra de herramientas y el formulario al estado inicial de registro.
-     * Llamada desde: initialize(), configurarSeleccionTabla(), aplicarCambios(), borrarJugador()
-     * Usa internamente: mostrarBoton(), limpiarFormulario(), actualizarEstadoRegistro()
-     */
+    // 5. Utilidades compartidas
     private void volverAModoAgregar() {
         jugadorSeleccionado = null;
         mostrarBoton(btnAgregar, true);
@@ -213,46 +190,21 @@ public class JugadoresController {
         actualizarEstadoRegistro();
     }
 
-    /**
-     * Rellena el campo de texto con el nickname del jugador seleccionado en la tabla.
-     * Llamada desde: configurarSeleccionTabla()
-     */
-    private void cargarJugadorEnFormulario(JugadorTemporal jugador) {
+    private void mostrarBoton(Button boton, boolean visible) {
+        boton.setVisible(visible);
+        boton.setManaged(visible);
+    }
+
+    private void limpiarFormulario() {
         cargandoDatos = true;
-        txtNickname.setText(jugador.nickname());
+        txtNickname.clear();
         cargandoDatos = false;
     }
 
-    /**
-     * Muestra el botón "Aplicar cambios" solo si el nickname cambió y es válido.
-     * Llamada desde: configurarListenersDeCambios()
-     * Usa internamente: formularioValido(), mostrarBoton()
-     */
-    private void verificarCambios() {
-        if (cargandoDatos || jugadorSeleccionado == null) {
-            return;
-        }
-
-        String nicknameActual = txtNickname.getText() != null ? txtNickname.getText().trim() : "";
-        boolean huboCambio = !Objects.equals(nicknameActual, jugadorSeleccionado.nickname());
-
-        mostrarBoton(btnAplicarCambios, huboCambio && formularioValido());
-    }
-
-    /**
-     * Habilita o deshabilita el botón Agregar según la validez del formulario.
-     * Llamada desde: volverAModoAgregar(), agregarJugador(), configurarListenersDeCambios()
-     * Usa internamente: formularioValido()
-     */
     private void actualizarEstadoRegistro() {
         btnAgregar.setDisable(!formularioValido());
     }
 
-    /**
-     * Comprueba que el nickname no esté vacío ni repetido en la lista de jugadores.
-     * Llamada desde: actualizarEstadoRegistro(), verificarCambios(), agregarJugador(), aplicarCambios()
-     * Usa internamente: existeNickname()
-     */
     private boolean formularioValido() {
         String nickname = txtNickname.getText();
         if (nickname == null || nickname.trim().isEmpty()) {
@@ -262,43 +214,32 @@ public class JugadoresController {
         return !existeNickname(nickname.trim());
     }
 
-    /**
-     * Verifica si ya existe otro jugador registrado con el mismo nickname (ignorando mayúsculas/minúsculas).
-     * Llamada desde: formularioValido()
-     */
     private boolean existeNickname(String nickname) {
-        for (JugadorTemporal jugador : jugadoresGuardados) {
-            if (jugador != jugadorSeleccionado && jugador.nickname().equalsIgnoreCase(nickname)) {
+        for (Jugador jugador : jugadoresGuardados) {
+            boolean esElMismo = jugadorSeleccionado != null && jugador.getId() == jugadorSeleccionado.getId();
+            if (!esElMismo && jugador.getNickname().equalsIgnoreCase(nickname)) {
                 return true;
             }
         }
         return false;
     }
 
-    /**
-     * Limpia el campo de texto del formulario.
-     * Llamada desde: agregarJugador(), volverAModoAgregar()
-     */
-    private void limpiarFormulario() {
-        cargandoDatos = true;
-        txtNickname.clear();
-        cargandoDatos = false;
-    }
-
-    /**
-     * Sincroniza la tabla visual con el ArrayList jugadoresGuardados.
-     * Llamada desde: initialize(), agregarJugador(), aplicarCambios(), borrarJugador()
-     */
     private void actualizarTabla() {
-        tablaJugadores.getItems().setAll(jugadoresGuardados);
+        try {
+            jugadoresGuardados.clear();
+            jugadoresGuardados.addAll(repository.listarJugadores());
+            tablaJugadores.getItems().setAll(jugadoresGuardados);
+        } catch (RuntimeException e) {
+            System.err.println("No se pudieron cargar los jugadores: " + e.getMessage());
+            tablaJugadores.getItems().clear();
+        }
     }
 
-    /**
-     * Muestra u oculta un botón y ajusta su espacio ocupado dentro de la ToolBar.
-     * Llamada desde: configurarSeleccionTabla(), verificarCambios(), volverAModoAgregar()
-     */
-    private void mostrarBoton(Button boton, boolean visible) {
-        boton.setVisible(visible);
-        boton.setManaged(visible);
+    private void mostrarError(String titulo, String mensaje) {
+        Alert alerta = new Alert(Alert.AlertType.ERROR);
+        alerta.setTitle("Error");
+        alerta.setHeaderText(titulo);
+        alerta.setContentText(mensaje);
+        alerta.showAndWait();
     }
 }
