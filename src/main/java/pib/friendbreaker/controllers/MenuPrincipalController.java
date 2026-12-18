@@ -1,15 +1,39 @@
 package pib.friendbreaker.controllers;
 
+import javafx.beans.property.SimpleObjectProperty;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.control.cell.PropertyValueFactory;
+import pib.friendbreaker.model.Jugador;
+import pib.friendbreaker.repository.Repository;
 
 import java.io.IOException;
+import java.util.Comparator;
 
 public class MenuPrincipalController {
+    private Repository repo = new Repository();
+
+    private ObservableList<Jugador> jugadores= FXCollections.observableArrayList();
+    @FXML
+    private TableView<Jugador> tablaClasificacion;
+    @FXML
+    private TableColumn<Jugador,String> colJugador;
+    @FXML
+    private TableColumn<Jugador,Integer> colPuntaje;
+    @FXML
+    private TableColumn<Jugador,Integer> colOrden;
+    @FXML
+    private TableColumn<Jugador,Integer> colVictorias;
+    @FXML
+    private TableColumn<Jugador,Integer> colPrestigio;
 
     // =========================================================================
     // 1. NAVEGACIÓN HACIA LAS VISTAS SECUNDARIAS (@FXML)
@@ -65,6 +89,39 @@ public class MenuPrincipalController {
         } catch (IOException e) {
             e.printStackTrace();
         }
+
+    }
+    public void initialize (){
+        cargarRanking();
+    }
+    private void cargarRanking(){
+        jugadores.addAll(repo.listarJugadores());
+        jugadores.sort(
+                Comparator.comparingInt(Jugador::getPrestigio).reversed()
+                        .thenComparingInt(Jugador::getPts).reversed()
+        );
+        tablaClasificacion.setItems(jugadores);
+
+        colJugador.setCellValueFactory(new PropertyValueFactory<>("nickname"));
+
+        colPuntaje.setCellValueFactory(new PropertyValueFactory<>("pts"));
+
+        colVictorias.setCellValueFactory(victorias -> {
+            int id=  victorias.getValue().getId();
+            int victoriasJugador=repo.calcularVictorias(id);
+            return new SimpleObjectProperty(victoriasJugador);
+        });
+
+        colPrestigio.setCellValueFactory(new PropertyValueFactory<>("prestigio"));
+
+
+        colOrden.setCellValueFactory(orden->{
+            int posicion = tablaClasificacion.getItems().indexOf((orden.getValue()))+1;
+            return new SimpleObjectProperty(posicion+"°");
+        });
+
+
+
 
     }
 }

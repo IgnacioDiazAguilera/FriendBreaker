@@ -14,8 +14,8 @@ import java.util.List;
 
 public class Repository {
     private DaoJuego daoJuego;
-    private DaoInterface<Jugador> daoJugador;
-    private DaoInterface<Partida> daoPartida;
+    private DaoJugador daoJugador;
+    private DaoPartida daoPartida;
 
     public Repository() {
         daoJuego = new DaoJuego();
@@ -122,5 +122,8 @@ public class Repository {
                 daoJugador.actualizar(j);
             }
         }
+    }
+    public int calcularVictorias( int id){
+        return daoJugador.calcularVictorias( id);
     }
 }

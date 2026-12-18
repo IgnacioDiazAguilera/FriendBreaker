@@ -13,10 +13,10 @@ public class Jugador {
         setPrestigio(prestigio);
     }
 
-    public Jugador(String nickname, int pts, int prestigio) {
+    public Jugador(String nickname) {
         setNickname(nickname);
-        setPts(pts);
-        setPrestigio(prestigio);
+        setPts(0);
+        setPrestigio(0);
     }
 
     public int getId() {
