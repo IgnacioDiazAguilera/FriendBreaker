@@ -10,109 +10,94 @@ import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
+import pib.friendbreaker.model.Juego;
+import pib.friendbreaker.model.Jugador;
+import pib.friendbreaker.model.Partida;
+import pib.friendbreaker.model.PartidaCompetitiva;
+import pib.friendbreaker.model.PartidaCooperativa;
+import pib.friendbreaker.repository.Repository;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
+import java.util.*;
+import java.util.function.Function;
 
 public class PartidaController {
 
-    // =========================================================================
-    // 1. COMPONENTES DE LA INTERFAZ (@FXML)
-    // =========================================================================
-
-    // Botones de la barra de herramientas (ToolBar)
+    // 1. Componentes @FXML
     @FXML private Button btnAgregar;
     @FXML private Button btnEliminar;
     @FXML private Button btnAplicarCambios;
     @FXML private Button btnCancelar;
 
-    // Controles del formulario de registro/edición
     @FXML private ComboBox<String> idTipoJuego;
-    @FXML private ComboBox<String> cbJuego;
+    @FXML private ComboBox<Juego> cbJuego;
     @FXML private MenuButton menuJugadores;
-    @FXML private ComboBox<String> cbGanador;
+    @FXML private ComboBox<Jugador> cbGanador;
 
-    // Tabla de partidas y sus columnas
-    @FXML private TableView<PartidaTemporal> tablaPartidas;
-    @FXML private TableColumn<PartidaTemporal, String> colId;
-    @FXML private TableColumn<PartidaTemporal, String> colTipo;
-    @FXML private TableColumn<PartidaTemporal, String> colJuego;
-    @FXML private TableColumn<PartidaTemporal, String> colNumJugadores;
-    @FXML private TableColumn<PartidaTemporal, String> colGanador;
+    @FXML private TableView<Partida> tablaPartidas;
+    @FXML private TableColumn<Partida, String> colId;
+    @FXML private TableColumn<Partida, String> colTipo;
+    @FXML private TableColumn<Partida, String> colJuego;
+    @FXML private TableColumn<Partida, String> colNumJugadores;
+    @FXML private TableColumn<Partida, String> colGanador;
 
-    // Etiqueta inferior izquierda de estado
     @FXML private Label lblEstadoEdicion;
 
-    // =========================================================================
-    // 2. MODELO TEMPORAL Y ESTADO EN MEMORIA
-    // =========================================================================
+    // 2. Opciones y estado
+    private static final String TIPO_COMPETITIVO = "Competitivo";
+    private static final String TIPO_COOPERATIVO = "Cooperativo";
 
-    /** Estructura inmutable que representa cada fila de la tabla en memoria. */
-    public record PartidaTemporal(
-            int id,
-            String tipoJuego,
-            String juego,
-            List<String> jugadores,
-            String ganador
-    ) {}
+    // Valores temporales para campos que aún no están en Partida.fxml
+    private static final String ESTADO_DEFECTO = "Pendiente";
+    private static final String DIFICULTAD_DEFECTO = "Normal";
 
-    private final ArrayList<String> jugadoresRegistrados = new ArrayList<>(
-            List.of("Sin nombre 1", "Sin nombre 2", "Sin nombre 3")
-    );
-    private final ArrayList<PartidaTemporal> partidasGuardadas = new ArrayList<>();
-    private final ArrayList<CheckBox> checkBoxesJugadores = new ArrayList<>();
+    private final Repository repository = new Repository();
+    private final ArrayList<Partida> partidasGuardadas = new ArrayList<>();
+    private final LinkedHashMap<CheckBox, Jugador> checkBoxesJugadores = new LinkedHashMap<>();
 
-    private PartidaTemporal partidaSeleccionada = null;
-    private boolean cargandoDatos = false; // Evita disparar validaciones mientras se rellena el formulario
+    private Partida partidaSeleccionada = null;
+    private boolean cargandoDatos = false;
 
-    // =========================================================================
-    // 3. INICIALIZACIÓN Y CONFIGURACIÓN DE LA VISTA
-    // =========================================================================
-
-    /**
-     * Punto de entrada automático al cargar Partida.fxml.
-     * Ordena toda la configuración inicial de la pantalla.
-     */
+    // 3. Inicialización
     @FXML
     public void initialize() {
         configurarTabla();
         configurarComboBoxes();
-        cargarMenuJugadores();
-        cargarTiposJuego();
+        cargarCatalogos();
         configurarSeleccionTabla();
         configurarListenersDeCambios();
         actualizarTabla();
         volverAModoAgregar();
     }
 
-    /**
-     * Enlaza las columnas de la tabla con PartidaTemporal, resalta visualmente
-     * la fila seleccionada y deselecciona al hacer clic en una fila vacía.
-     * Llamada desde: initialize()
-     */
     private void configurarTabla() {
         colId.setCellValueFactory(data ->
-                new SimpleStringProperty(String.valueOf(data.getValue().id()))
+                new SimpleStringProperty(String.valueOf(data.getValue().getId()))
         );
-        colTipo.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().tipoJuego()));
+        colTipo.setCellValueFactory(data ->
+                new SimpleStringProperty(data.getValue() instanceof PartidaCompetitiva ? TIPO_COMPETITIVO : TIPO_COOPERATIVO)
+        );
         colJuego.setCellValueFactory(data -> {
-            String juego = data.getValue().juego();
-            return new SimpleStringProperty(juego != null ? juego : "-");
+            Juego juego = data.getValue().getJuego();
+            return new SimpleStringProperty(juego != null ? juego.getNombre() : "-");
         });
         colNumJugadores.setCellValueFactory(data ->
-                new SimpleStringProperty(String.valueOf(data.getValue().jugadores().size()))
+                new SimpleStringProperty(String.valueOf(data.getValue().getJugadores().size()))
         );
         colGanador.setCellValueFactory(data -> {
-            String ganador = data.getValue().ganador();
-            return new SimpleStringProperty(ganador != null ? ganador : "-");
+            Partida partida = data.getValue();
+            if (partida instanceof PartidaCompetitiva competitiva) {
+                Jugador ganador = competitiva.getGanador();
+                return new SimpleStringProperty(ganador != null ? ganador.getNickname() : "-");
+            } else if (partida instanceof PartidaCooperativa cooperativa) {
+                return new SimpleStringProperty(cooperativa.isVictoria() ? "Victoria" : "Derrota");
+            }
+            return new SimpleStringProperty("-");
         });
 
         tablaPartidas.setRowFactory(tv -> {
-            TableRow<PartidaTemporal> row = new TableRow<>();
+            TableRow<Partida> row = new TableRow<>();
 
-            // Resalta con fondo azul intenso y borde izquierdo brillante la fila seleccionada
             Runnable actualizarEstiloFila = () -> {
                 if (row.isEmpty() || !row.isSelected()) {
                     row.setStyle("");
@@ -134,17 +119,49 @@ public class PartidaController {
         });
     }
 
-    /**
-     * Crea los CheckBox dentro del MenuButton de jugadores sin que se cierre al marcarlos.
-     * Llamada desde: initialize()
-     * Usa internamente: actualizarComboGanador(), actualizarEstadoRegistro(), verificarCambios()
-     */
-    private void cargarMenuJugadores() {
+    private void configurarComboBoxes() {
+        configurarComboBox(idTipoJuego, s -> s);
+        configurarComboBox(cbJuego, Juego::getNombre);
+        configurarComboBox(cbGanador, Jugador::getNickname);
+    }
+
+    private <T> void configurarComboBox(ComboBox<T> combo, Function<T, String> textoItem) {
+        combo.setCellFactory(listView -> new ListCell<>() {
+            @Override
+            protected void updateItem(T item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? null : textoItem.apply(item));
+            }
+        });
+
+        combo.setButtonCell(new ListCell<>() {
+            @Override
+            protected void updateItem(T item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? combo.getPromptText() : textoItem.apply(item));
+            }
+        });
+    }
+
+    private void cargarCatalogos() {
+        idTipoJuego.setItems(FXCollections.observableArrayList(TIPO_COMPETITIVO, TIPO_COOPERATIVO));
+
+        try {
+            cbJuego.setItems(FXCollections.observableArrayList(repository.listarJuegos()));
+            cargarMenuJugadores(repository.listarJugadores());
+        } catch (RuntimeException e) {
+            System.err.println("No se pudieron cargar juegos o jugadores: " + e.getMessage());
+            cbJuego.setItems(FXCollections.observableArrayList());
+            cargarMenuJugadores(List.of());
+        }
+    }
+
+    private void cargarMenuJugadores(List<Jugador> jugadores) {
         menuJugadores.getItems().clear();
         checkBoxesJugadores.clear();
 
-        for (String jugador : jugadoresRegistrados) {
-            CheckBox check = new CheckBox(jugador);
+        for (Jugador jugador : jugadores) {
+            CheckBox check = new CheckBox(jugador.getNickname());
             check.selectedProperty().addListener((obs, estabaMarcado, estaMarcado) -> {
                 if (!cargandoDatos) {
                     actualizarComboGanador();
@@ -156,27 +173,13 @@ public class PartidaController {
             CustomMenuItem item = new CustomMenuItem(check);
             item.setHideOnClick(false);
 
-            checkBoxesJugadores.add(check);
+            checkBoxesJugadores.put(check, jugador);
             menuJugadores.getItems().add(item);
         }
 
         actualizarComboGanador();
     }
 
-    /**
-     * Carga las modalidades disponibles en el ComboBox de tipo de juego.
-     * Llamada desde: initialize()
-     */
-    private void cargarTiposJuego() {
-        idTipoJuego.setItems(FXCollections.observableArrayList("Competitivo", "Cooperativo"));
-    }
-
-    /**
-     * Escucha cuando el usuario selecciona o deselecciona una fila en la tabla
-     * para alternar entre modo Registro y modo Edición, actualizando el texto inferior.
-     * Llamada desde: initialize()
-     * Usa internamente: volverAModoAgregar(), cargarPartidaEnFormulario(), mostrarBoton()
-     */
     private void configurarSeleccionTabla() {
         tablaPartidas.getSelectionModel().selectedItemProperty().addListener((obs, anterior, nuevaSeleccion) -> {
             if (nuevaSeleccion == null) {
@@ -185,7 +188,7 @@ public class PartidaController {
                 partidaSeleccionada = nuevaSeleccion;
                 cargarPartidaEnFormulario(nuevaSeleccion);
 
-                lblEstadoEdicion.setText("Editando partida " + nuevaSeleccion.id());
+                lblEstadoEdicion.setText("Editando partida " + nuevaSeleccion.getId());
                 lblEstadoEdicion.setVisible(true);
 
                 mostrarBoton(btnAgregar, false);
@@ -196,15 +199,48 @@ public class PartidaController {
         });
     }
 
-    /**
-     * Detecta cambios en tiempo real sobre los ComboBox del formulario.
-     * Llamada desde: initialize()
-     * Usa internamente: actualizarEstadoGanador(), actualizarEstadoRegistro(), verificarCambios()
-     */
+    private void cargarPartidaEnFormulario(Partida partida) {
+        cargandoDatos = true;
+
+        boolean esComp = partida instanceof PartidaCompetitiva;
+        idTipoJuego.setValue(esComp ? TIPO_COMPETITIVO : TIPO_COOPERATIVO);
+        actualizarControlesPorTipo();
+
+        cbJuego.setValue(partida.getJuego() != null ? buscarJuegoPorId(partida.getJuego().getId()) : null);
+
+        Set<Integer> idsParticipantes = obtenerIdsJugadores(partida.getJugadores());
+        for (Map.Entry<CheckBox, Jugador> entry : checkBoxesJugadores.entrySet()) {
+            entry.getKey().setSelected(idsParticipantes.contains(entry.getValue().getId()));
+        }
+
+        actualizarComboGanador();
+
+        if (partida instanceof PartidaCompetitiva competitiva) {
+            Jugador ganador = competitiva.getGanador();
+            cbGanador.setValue(ganador != null ? buscarJugadorPorId(cbGanador.getItems(), ganador.getId()) : null);
+        } else {
+            cbGanador.setValue(null);
+        }
+
+        cargandoDatos = false;
+    }
+
+    private Juego buscarJuegoPorId(int idJuego) {
+        for (Juego juego : cbJuego.getItems()) {
+            if (juego.getId() == idJuego) {
+                return juego;
+            }
+        }
+        return null;
+    }
+
     private void configurarListenersDeCambios() {
         idTipoJuego.valueProperty().addListener((obs, oldVal, newVal) -> {
             if (!cargandoDatos) {
-                actualizarEstadoGanador();
+                actualizarControlesPorTipo();
+                if (esCooperativo()) {
+                    cbGanador.setValue(null);
+                }
                 actualizarEstadoRegistro();
                 verificarCambios();
             }
@@ -212,6 +248,7 @@ public class PartidaController {
 
         cbJuego.valueProperty().addListener((obs, oldVal, newVal) -> {
             if (!cargandoDatos) {
+                actualizarTextoJugadores();
                 actualizarEstadoRegistro();
                 verificarCambios();
             }
@@ -225,116 +262,69 @@ public class PartidaController {
         });
     }
 
-    /**
-     * Configura todos los ComboBox del formulario para que conserven su promptText
-     * después de limpiar o reiniciar su selección.
-     * Llamada desde: initialize()
-     * Usa internamente: configurarPromptComboBox()
-     */
-    private void configurarComboBoxes() {
-        configurarPromptComboBox(idTipoJuego);
-        configurarPromptComboBox(cbJuego);
-        configurarPromptComboBox(cbGanador);
-    }
-
-    /**
-     * Asigna un buttonCell personalizado que vuelve a mostrar el promptText
-     * cada vez que el valor del ComboBox pasa a null.
-     * Llamada desde: configurarComboBoxes()
-     */
-    private void configurarPromptComboBox(ComboBox<String> combo) {
-        combo.setButtonCell(new ListCell<>() {
-            @Override
-            protected void updateItem(String item, boolean empty) {
-                super.updateItem(item, empty);
-                if (empty || item == null) {
-                    setText(combo.getPromptText());
-                } else {
-                    setText(item);
-                }
-            }
-        });
-    }
-
-    // =========================================================================
-    // 4. EVENTOS DE LOS BOTONES (@FXML)
-    // =========================================================================
-
-    /**
-     * Registra una nueva partida con ID correlativo en el ArrayList y refresca la vista.
-     * Usa internamente: formularioValido(), esCooperativo(), obtenerJugadoresSeleccionados(),
-     *                   actualizarTabla(), limpiarFormulario(), actualizarEstadoRegistro()
-     */
+    // 4. Acciones de botones
     @FXML
     private void agregarPartida(ActionEvent event) {
         if (!formularioValido()) {
             return;
         }
 
-        int nuevoId = partidasGuardadas.size() + 1;
-        String tipoJuego = idTipoJuego.getValue();
-        String juego = cbJuego.getValue();
-        String ganador = esCooperativo() ? null : cbGanador.getValue();
-        ArrayList<String> seleccionados = obtenerJugadoresSeleccionados();
-
-        partidasGuardadas.add(new PartidaTemporal(nuevoId, tipoJuego, juego, seleccionados, ganador));
-        actualizarTabla();
-        limpiarFormulario();
-        actualizarEstadoRegistro();
+        try {
+            repository.insertarPartida(construirPartida(0, false));
+            actualizarTabla();
+            limpiarFormulario();
+            actualizarEstadoRegistro();
+        } catch (RuntimeException e) {
+            mostrarError("No se pudo agregar la partida", e.getMessage());
+        }
     }
 
-    /**
-     * Sobrescribe la partida seleccionada conservando su ID actual.
-     * Usa internamente: formularioValido(), esCooperativo(), obtenerJugadoresSeleccionados(),
-     *                   actualizarTabla(), volverAModoAgregar()
-     */
     @FXML
     private void aplicarCambios(ActionEvent event) {
         if (partidaSeleccionada == null || !formularioValido()) {
             return;
         }
 
-        int idActual = partidaSeleccionada.id();
-        String tipoJuego = idTipoJuego.getValue();
-        String juego = cbJuego.getValue();
-        String ganador = esCooperativo() ? null : cbGanador.getValue();
-        ArrayList<String> seleccionados = obtenerJugadoresSeleccionados();
-
-        int indice = partidasGuardadas.indexOf(partidaSeleccionada);
-        if (indice != -1) {
-            partidasGuardadas.set(indice, new PartidaTemporal(idActual, tipoJuego, juego, seleccionados, ganador));
+        try {
+            repository.actualizarPartida(construirPartida(partidaSeleccionada.getId(), true));
             actualizarTabla();
+            tablaPartidas.getSelectionModel().clearSelection();
             volverAModoAgregar();
+        } catch (RuntimeException e) {
+            mostrarError("No se pudo actualizar la partida", e.getMessage());
         }
     }
 
-    /**
-     * Elimina la partida seleccionada, reordena los IDs de las filas restantes y actualiza la tabla.
-     * Usa internamente: recalcularIds(), actualizarTabla(), volverAModoAgregar()
-     */
     @FXML
     private void borrarPartida(ActionEvent event) {
-        if (partidaSeleccionada == null) {
+        if (partidaSeleccionada == null || !confirmarEliminacion(partidaSeleccionada.getId())) {
             return;
         }
 
-        partidasGuardadas.remove(partidaSeleccionada);
-        recalcularIds();
-        actualizarTabla();
-        volverAModoAgregar();
+        try {
+            repository.eliminarPartida(partidaSeleccionada.getId());
+            actualizarTabla();
+            tablaPartidas.getSelectionModel().clearSelection();
+            volverAModoAgregar();
+        } catch (RuntimeException e) {
+            mostrarError("No se pudo eliminar la partida", e.getMessage());
+        }
     }
 
-    /**
-     * Limpia la selección de la tabla, disparando automáticamente volverAModoAgregar().
-     */
+    private boolean confirmarEliminacion(int idPartida) {
+        Alert confirmacion = new Alert(Alert.AlertType.CONFIRMATION);
+        confirmacion.setTitle("Confirmar eliminación");
+        confirmacion.setHeaderText("¿Eliminar la partida " + idPartida + "?");
+        confirmacion.setContentText("Esta acción quitará la partida de la base de datos.");
+        Optional<ButtonType> respuesta = confirmacion.showAndWait();
+        return respuesta.isPresent() && respuesta.get() == ButtonType.OK;
+    }
+
     @FXML
     private void cancelarSeleccion(ActionEvent event) {
         tablaPartidas.getSelectionModel().clearSelection();
     }
 
-    /**
-     * Regresa al menú principal conservando el tamaño actual de la ventana.
-     */
     @FXML
     private void volverMenuPrincipal(ActionEvent event) {
         try {
@@ -348,16 +338,36 @@ public class PartidaController {
         }
     }
 
-    // =========================================================================
-    // 5. LÓGICA DE NEGOCIO, VALIDACIONES Y CONTROL DE ESTADO
-    // =========================================================================
+    // 5. Utilidades compartidas
+    private void verificarCambios() {
+        if (cargandoDatos || partidaSeleccionada == null) {
+            return;
+        }
 
-    /**
-     * Restaura la interfaz al estado inicial (solo botón Agregar visible, formulario limpio
-     * y texto inferior de edición oculto).
-     * Llamada desde: initialize(), configurarSeleccionTabla(), aplicarCambios(), borrarPartida()
-     * Usa internamente: mostrarBoton(), limpiarFormulario(), actualizarEstadoRegistro()
-     */
+        boolean mismaClase = (esCompetitivo() && partidaSeleccionada instanceof PartidaCompetitiva)
+                || (esCooperativo() && partidaSeleccionada instanceof PartidaCooperativa);
+
+        if (!mismaClase) {
+            mostrarBoton(btnAplicarCambios, formularioValido());
+            return;
+        }
+
+        Integer idJuegoActual = cbJuego.getValue() != null ? cbJuego.getValue().getId() : null;
+        Integer idJuegoPrevio = partidaSeleccionada.getJuego() != null ? partidaSeleccionada.getJuego().getId() : null;
+
+        boolean huboCambio = !Objects.equals(idJuegoActual, idJuegoPrevio)
+                || !Objects.equals(obtenerIdsJugadores(obtenerJugadoresSeleccionados()),
+                obtenerIdsJugadores(partidaSeleccionada.getJugadores()));
+
+        if (partidaSeleccionada instanceof PartidaCompetitiva competitiva) {
+            Integer idGanadorActual = cbGanador.getValue() != null ? cbGanador.getValue().getId() : null;
+            Integer idGanadorPrevio = competitiva.getGanador() != null ? competitiva.getGanador().getId() : null;
+            huboCambio = huboCambio || !Objects.equals(idGanadorActual, idGanadorPrevio);
+        }
+
+        mostrarBoton(btnAplicarCambios, huboCambio && formularioValido());
+    }
+
     private void volverAModoAgregar() {
         partidaSeleccionada = null;
         lblEstadoEdicion.setText("");
@@ -371,186 +381,154 @@ public class PartidaController {
         actualizarEstadoRegistro();
     }
 
-    /**
-     * Reasigna los IDs de forma consecutiva (1, 2, 3...) tras eliminar una partida.
-     * Llamada desde: borrarPartida()
-     */
-    private void recalcularIds() {
-        for (int i = 0; i < partidasGuardadas.size(); i++) {
-            PartidaTemporal actual = partidasGuardadas.get(i);
-            int idCorrelativo = i + 1;
-            if (actual.id() != idCorrelativo) {
-                partidasGuardadas.set(i, new PartidaTemporal(
-                        idCorrelativo,
-                        actual.tipoJuego(),
-                        actual.juego(),
-                        actual.jugadores(),
-                        actual.ganador()
-                ));
-            }
-        }
-    }
-
-    /**
-     * Rellena el formulario con los datos de la fila seleccionada sin activar alertas de cambio.
-     * Llamada desde: configurarSeleccionTabla()
-     * Usa internamente: actualizarEstadoGanador(), actualizarComboGanador(), esCooperativo()
-     */
-    private void cargarPartidaEnFormulario(PartidaTemporal partida) {
+    private void limpiarFormulario() {
         cargandoDatos = true;
-
-        idTipoJuego.setValue(partida.tipoJuego());
-        cbJuego.setValue(partida.juego());
-
-        for (CheckBox check : checkBoxesJugadores) {
-            check.setSelected(partida.jugadores().contains(check.getText()));
+        idTipoJuego.setValue(null);
+        cbJuego.setValue(null);
+        for (CheckBox check : checkBoxesJugadores.keySet()) {
+            check.setSelected(false);
         }
-
-        actualizarEstadoGanador();
+        cbGanador.setValue(null);
+        actualizarControlesPorTipo();
         actualizarComboGanador();
-
-        if (!esCooperativo()) {
-            cbGanador.setValue(partida.ganador());
-        }
-
         cargandoDatos = false;
     }
 
-    /**
-     * Compara el formulario actual contra la partida seleccionada y muestra "Aplicar cambios"
-     * únicamente si hubo una modificación real y los datos son válidos.
-     * Llamada desde: cargarMenuJugadores(), configurarListenersDeCambios()
-     * Usa internamente: esCooperativo(), obtenerJugadoresSeleccionados(), formularioValido(), mostrarBoton()
-     */
-    private void verificarCambios() {
-        if (cargandoDatos || partidaSeleccionada == null) {
-            return;
+    private Partida construirPartida(int id, boolean conId) {
+        Juego juego = cbJuego.getValue();
+        ArrayList<Jugador> jugadores = obtenerJugadoresSeleccionados();
+        String estado = (conId && partidaSeleccionada != null)
+                ? partidaSeleccionada.getEstado()
+                : ESTADO_DEFECTO;
+
+        if (esCompetitivo()) {
+            Jugador ganador = cbGanador.getValue();
+            String comentario = (conId && partidaSeleccionada instanceof PartidaCompetitiva pc)
+                    ? pc.getComentario()
+                    : null;
+            return conId
+                    ? new PartidaCompetitiva(id, juego, jugadores, estado, ganador, comentario)
+                    : new PartidaCompetitiva(juego, jugadores, estado, ganador, comentario);
         }
 
-        String ganadorActual = esCooperativo() ? null : cbGanador.getValue();
-
-        boolean huboCambio = !Objects.equals(idTipoJuego.getValue(), partidaSeleccionada.tipoJuego())
-                || !Objects.equals(cbJuego.getValue(), partidaSeleccionada.juego())
-                || !Objects.equals(obtenerJugadoresSeleccionados(), partidaSeleccionada.jugadores())
-                || !Objects.equals(ganadorActual, partidaSeleccionada.ganador());
-
-        mostrarBoton(btnAplicarCambios, huboCambio && formularioValido());
+        boolean victoria = conId && partidaSeleccionada instanceof PartidaCooperativa pco && pco.isVictoria();
+        String dificultad = (conId && partidaSeleccionada instanceof PartidaCooperativa pco)
+                ? pco.getDificultad()
+                : DIFICULTAD_DEFECTO;
+        return conId
+                ? new PartidaCooperativa(id, juego, jugadores, estado, victoria, dificultad)
+                : new PartidaCooperativa(juego, jugadores, estado, victoria, dificultad);
     }
 
-    /**
-     * Habilita o deshabilita el botón Agregar según si el formulario está completo.
-     * Llamada desde: volverAModoAgregar(), agregarPartida(), listeners de formulario
-     * Usa internamente: formularioValido()
-     */
+    private void mostrarBoton(Button boton, boolean visible) {
+        boton.setVisible(visible);
+        boton.setManaged(visible);
+    }
+
     private void actualizarEstadoRegistro() {
         btnAgregar.setDisable(!formularioValido());
     }
 
-    /**
-     * Verifica que todos los campos obligatorios estén completos según el tipo de juego.
-     * Llamada desde: actualizarEstadoRegistro(), verificarCambios(), agregarPartida(), aplicarCambios()
-     * Usa internamente: obtenerJugadoresSeleccionados(), esCooperativo()
-     */
     private boolean formularioValido() {
-        boolean tipoValido = idTipoJuego.getValue() != null;
-        boolean juegoValido = cbJuego.getItems().isEmpty() || cbJuego.getValue() != null;
-        boolean jugadoresValidos = !obtenerJugadoresSeleccionados().isEmpty();
-        boolean ganadorValido = esCooperativo() || cbGanador.getValue() != null;
-
-        return tipoValido && juegoValido && jugadoresValidos && ganadorValido;
-    }
-
-    /**
-     * Deshabilita y limpia el selector de ganador si la partida es Cooperativa.
-     * Llamada desde: configurarListenersDeCambios(), cargarPartidaEnFormulario(), limpiarFormulario()
-     * Usa internamente: esCooperativo()
-     */
-    private void actualizarEstadoGanador() {
-        boolean cooperativo = esCooperativo();
-        cbGanador.setDisable(cooperativo);
-
-        if (cooperativo) {
-            cbGanador.setValue(null);
+        Juego juego = cbJuego.getValue();
+        if (idTipoJuego.getValue() == null || juego == null) {
+            return false;
         }
+
+        int cantidadJugadores = obtenerJugadoresSeleccionados().size();
+        if (cantidadJugadores < juego.getJugadoresmin() || cantidadJugadores > juego.getJugadoresmax()) {
+            return false;
+        }
+
+        if (esCompetitivo()) {
+            return cbGanador.getValue() != null;
+        }
+        return esCooperativo();
     }
 
-    /**
-     * Comprueba si la modalidad seleccionada actualmente es "Cooperativo".
-     * Llamada desde: actualizarEstadoGanador(), formularioValido(), verificarCambios(),
-     *                actualizarComboGanador(), cargarPartidaEnFormulario(), agregarPartida(), aplicarCambios()
-     */
-    private boolean esCooperativo() {
-        return "Cooperativo".equals(idTipoJuego.getValue());
+    private void actualizarControlesPorTipo() {
+        boolean mostrarGanador = !esCooperativo();
+        cbGanador.setVisible(mostrarGanador);
+        cbGanador.setManaged(mostrarGanador);
     }
 
-    /**
-     * Sincroniza las opciones de cbGanador para mostrar solo los jugadores marcados
-     * y actualiza el texto resumen del MenuButton.
-     * Llamada desde: cargarMenuJugadores(), cargarPartidaEnFormulario(), limpiarFormulario()
-     * Usa internamente: obtenerJugadoresSeleccionados(), esCooperativo()
-     */
     private void actualizarComboGanador() {
-        String ganadorPrevio = cbGanador.getValue();
-        ArrayList<String> seleccionados = obtenerJugadoresSeleccionados();
+        Jugador ganadorPrevio = cbGanador.getValue();
+        ArrayList<Jugador> seleccionados = obtenerJugadoresSeleccionados();
 
-        ObservableList<String> opcionesGanador = FXCollections.observableArrayList(seleccionados);
+        ObservableList<Jugador> opcionesGanador = FXCollections.observableArrayList(seleccionados);
         cbGanador.setItems(opcionesGanador);
 
-        if (!esCooperativo() && ganadorPrevio != null && seleccionados.contains(ganadorPrevio)) {
-            cbGanador.setValue(ganadorPrevio);
+        if (esCompetitivo() && ganadorPrevio != null) {
+            cbGanador.setValue(buscarJugadorPorId(opcionesGanador, ganadorPrevio.getId()));
         } else {
             cbGanador.setValue(null);
         }
 
-        menuJugadores.setText(seleccionados.isEmpty() ? "Seleccionar Jugadores" : seleccionados.size() + " jugador(es)");
+        actualizarTextoJugadores();
     }
 
-    /**
-     * Devuelve una lista con los nombres de los CheckBox marcados en menuJugadores.
-     * Llamada desde: actualizarComboGanador(), formularioValido(), verificarCambios(),
-     *                agregarPartida(), aplicarCambios()
-     */
-    private ArrayList<String> obtenerJugadoresSeleccionados() {
-        ArrayList<String> seleccionados = new ArrayList<>();
-        for (CheckBox check : checkBoxesJugadores) {
-            if (check.isSelected()) {
-                seleccionados.add(check.getText());
+    private void actualizarTextoJugadores() {
+        int seleccionados = obtenerJugadoresSeleccionados().size();
+        Juego juego = cbJuego.getValue();
+        String rango = juego != null ? " (" + juego.getJugadoresmin() + "-" + juego.getJugadoresmax() + ")" : "";
+
+        menuJugadores.setText(seleccionados == 0
+                ? "Seleccionar Jugadores" + rango
+                : seleccionados + " jugador(es)" + rango);
+    }
+
+    private boolean esCompetitivo() {
+        return TIPO_COMPETITIVO.equals(idTipoJuego.getValue());
+    }
+
+    private boolean esCooperativo() {
+        return TIPO_COOPERATIVO.equals(idTipoJuego.getValue());
+    }
+
+    private ArrayList<Jugador> obtenerJugadoresSeleccionados() {
+        ArrayList<Jugador> seleccionados = new ArrayList<>();
+        for (Map.Entry<CheckBox, Jugador> entry : checkBoxesJugadores.entrySet()) {
+            if (entry.getKey().isSelected()) {
+                seleccionados.add(entry.getValue());
             }
         }
         return seleccionados;
     }
 
-    /**
-     * Reinicia todos los controles del formulario a su estado vacío.
-     * Llamada desde: agregarPartida(), volverAModoAgregar()
-     * Usa internamente: actualizarEstadoGanador(), actualizarComboGanador()
-     */
-    private void limpiarFormulario() {
-        cargandoDatos = true;
-        idTipoJuego.setValue(null);
-        cbJuego.setValue(null);
-        for (CheckBox check : checkBoxesJugadores) {
-            check.setSelected(false);
+    private Set<Integer> obtenerIdsJugadores(List<Jugador> jugadores) {
+        Set<Integer> ids = new HashSet<>();
+        for (Jugador jugador : jugadores) {
+            ids.add(jugador.getId());
         }
-        actualizarEstadoGanador();
-        actualizarComboGanador();
-        cargandoDatos = false;
+        return ids;
     }
 
-    /**
-     * Refresca los elementos visibles del TableView desde la lista en memoria.
-     * Llamada desde: initialize(), agregarPartida(), aplicarCambios(), borrarPartida()
-     */
+    private Jugador buscarJugadorPorId(List<Jugador> jugadores, int idJugador) {
+        for (Jugador jugador : jugadores) {
+            if (jugador.getId() == idJugador) {
+                return jugador;
+            }
+        }
+        return null;
+    }
+
     private void actualizarTabla() {
-        tablaPartidas.getItems().setAll(partidasGuardadas);
+        try {
+            partidasGuardadas.clear();
+            partidasGuardadas.addAll(repository.listarPartidas());
+            tablaPartidas.getItems().setAll(partidasGuardadas);
+        } catch (RuntimeException e) {
+            System.err.println("No se pudieron cargar las partidas: " + e.getMessage());
+            tablaPartidas.getItems().clear();
+        }
     }
 
-    /**
-     * Controla la visibilidad y el espacio ocupado de un botón dentro de la ToolBar.
-     * Llamada desde: configurarSeleccionTabla(), verificarCambios(), volverAModoAgregar()
-     */
-    private void mostrarBoton(Button boton, boolean visible) {
-        boton.setVisible(visible);
-        boton.setManaged(visible);
+    private void mostrarError(String titulo, String mensaje) {
+        Alert alerta = new Alert(Alert.AlertType.ERROR);
+        alerta.setTitle("Error");
+        alerta.setHeaderText(titulo);
+        alerta.setContentText(mensaje);
+        alerta.showAndWait();
     }
 }

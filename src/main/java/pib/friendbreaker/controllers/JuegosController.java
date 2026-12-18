@@ -8,60 +8,47 @@ import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
+import pib.friendbreaker.model.Juego;
+import pib.friendbreaker.repository.Repository;
 
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Objects;
+import java.util.Optional;
 
 public class JuegosController {
 
-    // =========================================================================
-    // 1. COMPONENTES DE LA INTERFAZ (@FXML)
-    // =========================================================================
-
-    // Botones de la barra de herramientas (ToolBar)
+    // 1. Componentes @FXML
     @FXML private Button btnAgregar;
     @FXML private Button btnEliminar;
     @FXML private Button btnAplicarCambios;
     @FXML private Button btnCancelar;
 
-    // Controles del formulario de registro/edición
     @FXML private TextField txtNombreJuego;
     @FXML private TextField txtJugadoresMin;
     @FXML private TextField txtJugadoresMax;
     @FXML private TextField txtPuntosVictoria;
 
-    // Tabla de juegos y sus columnas
-    @FXML private TableView<JuegoTemporal> tablaJuegos;
-    @FXML private TableColumn<JuegoTemporal, String> colNombre;
-    @FXML private TableColumn<JuegoTemporal, String> colMinJugadores;
-    @FXML private TableColumn<JuegoTemporal, String> colMaxJugadores;
-    @FXML private TableColumn<JuegoTemporal, String> colPuntosVictoria;
+    @FXML private TableView<Juego> tablaJuegos;
+    @FXML private TableColumn<Juego, String> colNombre;
+    @FXML private TableColumn<Juego, String> colMinJugadores;
+    @FXML private TableColumn<Juego, String> colMaxJugadores;
+    @FXML private TableColumn<Juego, String> colPuntosVictoria;
 
-    // =========================================================================
-    // 2. MODELO TEMPORAL Y ESTADO EN MEMORIA
-    // =========================================================================
+    // 2. Límites y estado
+    private static final int MAX_LARGO_NOMBRE = 40;
+    private static final int MIN_JUGADORES_PERMITIDO = 2;
+    private static final int MAX_JUGADORES_PERMITIDO = 8;
+    private static final int MIN_PUNTOS_VIC = 5;
+    private static final int MAX_PUNTOS_VIC = 30;
 
-    /** Estructura inmutable que representa cada juego guardado en memoria. */
-    public record JuegoTemporal(
-            String nombre,
-            int jugadoresMinimos,
-            int jugadoresMaximos,
-            int puntosVictoria
-    ) {}
+    private final Repository repository = new Repository();
+    private final ArrayList<Juego> juegosGuardados = new ArrayList<>();
 
-    private final ArrayList<JuegoTemporal> juegosGuardados = new ArrayList<>();
+    private Juego juegoSeleccionado = null;
+    private boolean cargandoDatos = false;
 
-    private JuegoTemporal juegoSeleccionado = null;
-    private boolean cargandoDatos = false; // Evita falsos positivos al cargar un juego en el formulario
-
-    // =========================================================================
-    // 3. INICIALIZACIÓN Y CONFIGURACIÓN DE LA VISTA
-    // =========================================================================
-
-    /**
-     * Punto de entrada automático al cargar Juegos.fxml.
-     */
+    // 3. Inicialización
     @FXML
     public void initialize() {
         configurarTabla();
@@ -72,24 +59,20 @@ public class JuegosController {
         volverAModoAgregar();
     }
 
-    /**
-     * Vincula las columnas con JuegoTemporal y limpia la selección si se hace clic en espacio vacío.
-     * Llamada desde: initialize()
-     */
     private void configurarTabla() {
-        colNombre.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().nombre()));
+        colNombre.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getNombre()));
         colMinJugadores.setCellValueFactory(data ->
-                new SimpleStringProperty(String.valueOf(data.getValue().jugadoresMinimos()))
+                new SimpleStringProperty(String.valueOf(data.getValue().getJugadoresmin()))
         );
         colMaxJugadores.setCellValueFactory(data ->
-                new SimpleStringProperty(String.valueOf(data.getValue().jugadoresMaximos()))
+                new SimpleStringProperty(String.valueOf(data.getValue().getJugadoresmax()))
         );
         colPuntosVictoria.setCellValueFactory(data ->
-                new SimpleStringProperty(String.valueOf(data.getValue().puntosVictoria()))
+                new SimpleStringProperty(String.valueOf(data.getValue().getPuntosBase()))
         );
 
         tablaJuegos.setRowFactory(tv -> {
-            TableRow<JuegoTemporal> row = new TableRow<>();
+            TableRow<Juego> row = new TableRow<>();
             row.setOnMouseClicked(event -> {
                 if (row.isEmpty()) {
                     tablaJuegos.getSelectionModel().clearSelection();
@@ -99,22 +82,18 @@ public class JuegosController {
         });
     }
 
-    /**
-     * Restringe los campos de jugadores y puntos de victoria para aceptar únicamente números enteros.
-     * Llamada desde: initialize()
-     * Usa internamente: aplicarFiltroEntero()
-     */
     private void configurarCamposNumericos() {
         aplicarFiltroEntero(txtJugadoresMin);
         aplicarFiltroEntero(txtJugadoresMax);
         aplicarFiltroEntero(txtPuntosVictoria);
     }
 
-    /**
-     * Escucha la selección de filas en la tabla para alternar entre modo Agregar y modo Edición.
-     * Llamada desde: initialize()
-     * Usa internamente: volverAModoAgregar(), cargarJuegoEnFormulario(), mostrarBoton()
-     */
+    private void aplicarFiltroEntero(TextField campo) {
+        campo.setTextFormatter(new TextFormatter<>(change ->
+                change.getControlNewText().matches("\\d*") ? change : null
+        ));
+    }
+
     private void configurarSeleccionTabla() {
         tablaJuegos.getSelectionModel().selectedItemProperty().addListener((obs, anterior, nuevaSeleccion) -> {
             if (nuevaSeleccion == null) {
@@ -131,11 +110,15 @@ public class JuegosController {
         });
     }
 
-    /**
-     * Escucha cambios en todos los campos del formulario para validar y detectar ediciones.
-     * Llamada desde: initialize()
-     * Usa internamente: actualizarEstadoRegistro(), verificarCambios()
-     */
+    private void cargarJuegoEnFormulario(Juego juego) {
+        cargandoDatos = true;
+        txtNombreJuego.setText(juego.getNombre());
+        txtJugadoresMin.setText(String.valueOf(juego.getJugadoresmin()));
+        txtJugadoresMax.setText(String.valueOf(juego.getJugadoresmax()));
+        txtPuntosVictoria.setText(String.valueOf(juego.getPuntosBase()));
+        cargandoDatos = false;
+    }
+
     private void configurarListenersDeCambios() {
         TextField[] campos = {txtNombreJuego, txtJugadoresMin, txtJugadoresMax, txtPuntosVictoria};
         for (TextField campo : campos) {
@@ -148,72 +131,126 @@ public class JuegosController {
         }
     }
 
-    // =========================================================================
-    // 4. EVENTOS DE LOS BOTONES (@FXML)
-    // =========================================================================
+    private void verificarCambios() {
+        if (cargandoDatos || juegoSeleccionado == null) {
+            return;
+        }
 
-    /**
-     * Agrega un nuevo juego a la lista temporal y limpia el formulario.
-     * Usa internamente: formularioValido(), construirJuegoDesdeFormulario(),
-     *                   actualizarTabla(), limpiarFormulario(), actualizarEstadoRegistro()
-     */
+        if (!formularioValido()) {
+            mostrarBoton(btnAplicarCambios, false);
+            return;
+        }
+
+        String nombre = txtNombreJuego.getText().trim();
+        int min = Integer.parseInt(txtJugadoresMin.getText().trim());
+        int max = Integer.parseInt(txtJugadoresMax.getText().trim());
+        int puntos = Integer.parseInt(txtPuntosVictoria.getText().trim());
+
+        boolean huboCambio = !Objects.equals(nombre, juegoSeleccionado.getNombre())
+                || min != juegoSeleccionado.getJugadoresmin()
+                || max != juegoSeleccionado.getJugadoresmax()
+                || puntos != juegoSeleccionado.getPuntosBase();
+
+        mostrarBoton(btnAplicarCambios, huboCambio);
+    }
+
+    // 4. Acciones de botones
     @FXML
     private void agregarJuego(ActionEvent event) {
         if (!formularioValido()) {
             return;
         }
 
-        juegosGuardados.add(construirJuegoDesdeFormulario());
-        actualizarTabla();
-        limpiarFormulario();
-        actualizarEstadoRegistro();
+        try {
+            String nombre = txtNombreJuego.getText().trim();
+            int min = Integer.parseInt(txtJugadoresMin.getText().trim());
+            int max = Integer.parseInt(txtJugadoresMax.getText().trim());
+            int puntos = Integer.parseInt(txtPuntosVictoria.getText().trim());
+
+            // El constructor de 4 parámetros recibe (nombre, max, min, puntosBase)
+            repository.insertarJuego(new Juego(nombre, max, min, puntos));
+            actualizarTabla();
+            limpiarFormulario();
+            actualizarEstadoRegistro();
+        } catch (RuntimeException e) {
+            mostrarError("No se pudo agregar el juego", mensajeError(e));
+        }
     }
 
-    /**
-     * Guarda las modificaciones realizadas sobre el juego seleccionado.
-     * Usa internamente: formularioValido(), construirJuegoDesdeFormulario(),
-     *                   actualizarTabla(), volverAModoAgregar()
-     */
     @FXML
     private void aplicarCambios(ActionEvent event) {
         if (juegoSeleccionado == null || !formularioValido()) {
             return;
         }
 
-        int indice = juegosGuardados.indexOf(juegoSeleccionado);
-        if (indice != -1) {
-            juegosGuardados.set(indice, construirJuegoDesdeFormulario());
+        try {
+            String nombre = txtNombreJuego.getText().trim();
+            int min = Integer.parseInt(txtJugadoresMin.getText().trim());
+            int max = Integer.parseInt(txtJugadoresMax.getText().trim());
+            int puntos = Integer.parseInt(txtPuntosVictoria.getText().trim());
+
+            Juego actualizado = new Juego(juegoSeleccionado.getId(), nombre, min, max, puntos);
+            repository.actualizarJuego(actualizado);
             actualizarTabla();
+            tablaJuegos.getSelectionModel().clearSelection();
             volverAModoAgregar();
+        } catch (RuntimeException e) {
+            mostrarError("No se pudo actualizar el juego", mensajeError(e));
         }
     }
 
-    /**
-     * Elimina el juego seleccionado de la lista temporal.
-     * Usa internamente: actualizarTabla(), volverAModoAgregar()
-     */
     @FXML
     private void borrarJuego(ActionEvent event) {
         if (juegoSeleccionado == null) {
             return;
         }
 
-        juegosGuardados.remove(juegoSeleccionado);
-        actualizarTabla();
-        volverAModoAgregar();
+        try {
+            int partidasAsociadas = repository.contarPartidasJuego(juegoSeleccionado.getId());
+            if (partidasAsociadas > 0) {
+                mostrarAdvertencia(
+                        "No se puede eliminar",
+                        "El juego \"" + juegoSeleccionado.getNombre() + "\" tiene "
+                                + partidasAsociadas + " partida(s) registrada(s)."
+                );
+                return;
+            }
+
+            if (!confirmarEliminacion(juegoSeleccionado.getNombre())) {
+                return;
+            }
+
+            repository.eliminarJuego(juegoSeleccionado.getId());
+            actualizarTabla();
+            tablaJuegos.getSelectionModel().clearSelection();
+            volverAModoAgregar();
+        } catch (RuntimeException e) {
+            mostrarError("No se pudo eliminar el juego", mensajeError(e));
+        }
     }
 
-    /**
-     * Deselecciona la fila activa en la tabla y vuelve al modo Agregar.
-     */
+    private void mostrarAdvertencia(String titulo, String mensaje) {
+        Alert alerta = new Alert(Alert.AlertType.WARNING);
+        alerta.setTitle("Advertencia");
+        alerta.setHeaderText(titulo);
+        alerta.setContentText(mensaje);
+        alerta.showAndWait();
+    }
+
+    private boolean confirmarEliminacion(String nombreJuego) {
+        Alert confirmacion = new Alert(Alert.AlertType.CONFIRMATION);
+        confirmacion.setTitle("Confirmar eliminación");
+        confirmacion.setHeaderText("¿Eliminar \"" + nombreJuego + "\"?");
+        confirmacion.setContentText("Esta acción quitará el juego de la base de datos.");
+        Optional<ButtonType> respuesta = confirmacion.showAndWait();
+        return respuesta.isPresent() && respuesta.get() == ButtonType.OK;
+    }
+
     @FXML
     private void cancelarSeleccion(ActionEvent event) {
         tablaJuegos.getSelectionModel().clearSelection();
     }
 
-    /**
-     * Regresa a la pantalla del menú principal conservando el tamaño actual de la ventana.
-     */
     @FXML
     private void volverMenuPrincipal(ActionEvent event) {
         try {
@@ -227,15 +264,7 @@ public class JuegosController {
         }
     }
 
-    // =========================================================================
-    // 5. LÓGICA DE NEGOCIO, VALIDACIONES Y CONTROL DE ESTADO
-    // =========================================================================
-
-    /**
-     * Restaura la barra de herramientas y el formulario al estado inicial de registro.
-     * Llamada desde: initialize(), configurarSeleccionTabla(), aplicarCambios(), borrarJuego()
-     * Usa internamente: mostrarBoton(), limpiarFormulario(), actualizarEstadoRegistro()
-     */
+    // 5. Utilidades compartidas
     private void volverAModoAgregar() {
         juegoSeleccionado = null;
         mostrarBoton(btnAgregar, true);
@@ -246,90 +275,48 @@ public class JuegosController {
         actualizarEstadoRegistro();
     }
 
-    /**
-     * Rellena el formulario con los datos del juego seleccionado en la tabla.
-     * Llamada desde: configurarSeleccionTabla()
-     */
-    private void cargarJuegoEnFormulario(JuegoTemporal juego) {
+    private void limpiarFormulario() {
         cargandoDatos = true;
-        txtNombreJuego.setText(juego.nombre());
-        txtJugadoresMin.setText(String.valueOf(juego.jugadoresMinimos()));
-        txtJugadoresMax.setText(String.valueOf(juego.jugadoresMaximos()));
-        txtPuntosVictoria.setText(String.valueOf(juego.puntosVictoria()));
+        txtNombreJuego.clear();
+        txtJugadoresMin.clear();
+        txtJugadoresMax.clear();
+        txtPuntosVictoria.clear();
         cargandoDatos = false;
     }
 
-    /**
-     * Muestra el botón "Aplicar cambios" solo si el usuario modificó algún dato y el formulario es válido.
-     * Llamada desde: configurarListenersDeCambios()
-     * Usa internamente: formularioValido(), construirJuegoDesdeFormulario(), mostrarBoton()
-     */
-    private void verificarCambios() {
-        if (cargandoDatos || juegoSeleccionado == null) {
-            return;
-        }
-
-        if (!formularioValido()) {
-            mostrarBoton(btnAplicarCambios, false);
-            return;
-        }
-
-        boolean huboCambio = !Objects.equals(construirJuegoDesdeFormulario(), juegoSeleccionado);
-        mostrarBoton(btnAplicarCambios, huboCambio);
+    private void mostrarBoton(Button boton, boolean visible) {
+        boton.setVisible(visible);
+        boton.setManaged(visible);
     }
 
-    /**
-     * Habilita o deshabilita el botón Agregar según la validez del formulario.
-     * Llamada desde: volverAModoAgregar(), agregarJuego(), configurarListenersDeCambios()
-     * Usa internamente: formularioValido()
-     */
     private void actualizarEstadoRegistro() {
         btnAgregar.setDisable(!formularioValido());
     }
 
-    /**
-     * Comprueba que todos los campos estén completos y que los rangos numéricos sean coherentes:
-     * - Nombre no vacío
-     * - Jugadores mínimos >= 1
-     * - Jugadores máximos >= jugadores mínimos
-     * - Puntos de victoria >= 0
-     * Llamada desde: actualizarEstadoRegistro(), verificarCambios(), agregarJuego(), aplicarCambios()
-     * Usa internamente: parsearEntero()
-     */
     private boolean formularioValido() {
         String nombre = txtNombreJuego.getText();
-        if (nombre == null || nombre.trim().isEmpty()) {
+        if (nombre == null) {
             return false;
         }
 
-        Integer min = parsearEntero(txtJugadoresMin.getText());
-        Integer max = parsearEntero(txtJugadoresMax.getText());
-        Integer puntos = parsearEntero(txtPuntosVictoria.getText());
-
-        if (min == null || max == null || puntos == null) {
+        String limpio = nombre.trim();
+        if (limpio.isEmpty() || existeNombreJuego(limpio)) {
             return false;
         }
 
-        return min >= 1 && max >= min && puntos >= 0;
+        return parsearEntero(txtJugadoresMin.getText()) != null && parsearEntero(txtJugadoresMax.getText()) != null && parsearEntero(txtPuntosVictoria.getText()) != null;
     }
 
-    /**
-     * Construye una instancia de JuegoTemporal a partir de los valores validados del formulario.
-     * Llamada desde: agregarJuego(), aplicarCambios(), verificarCambios()
-     */
-    private JuegoTemporal construirJuegoDesdeFormulario() {
-        return new JuegoTemporal(
-                txtNombreJuego.getText().trim(),
-                Integer.parseInt(txtJugadoresMin.getText().trim()),
-                Integer.parseInt(txtJugadoresMax.getText().trim()),
-                Integer.parseInt(txtPuntosVictoria.getText().trim())
-        );
+    private boolean existeNombreJuego(String nombre) {
+        for (Juego juego : juegosGuardados) {
+            boolean esElMismo = juegoSeleccionado != null && juego.getId() == juegoSeleccionado.getId();
+            if (!esElMismo && juego.getNombre().equalsIgnoreCase(nombre)) {
+                return true;
+            }
+        }
+        return false;
     }
 
-    /**
-     * Convierte un texto en Integer de forma segura, devolviendo null si está vacío o excede el rango int.
-     * Llamada desde: formularioValido()
-     */
     private Integer parsearEntero(String texto) {
         if (texto == null || texto.trim().isEmpty()) {
             return null;
@@ -341,43 +328,30 @@ public class JuegosController {
         }
     }
 
-    /**
-     * Aplica un TextFormatter para impedir que se escriban letras o símbolos en un TextField.
-     * Llamada desde: configurarCamposNumericos()
-     */
-    private void aplicarFiltroEntero(TextField campo) {
-        campo.setTextFormatter(new TextFormatter<>(change ->
-                change.getControlNewText().matches("\\d*") ? change : null
-        ));
-    }
-
-    /**
-     * Limpia todos los campos de texto del formulario.
-     * Llamada desde: agregarJuego(), volverAModoAgregar()
-     */
-    private void limpiarFormulario() {
-        cargandoDatos = true;
-        txtNombreJuego.clear();
-        txtJugadoresMin.clear();
-        txtJugadoresMax.clear();
-        txtPuntosVictoria.clear();
-        cargandoDatos = false;
-    }
-
-    /**
-     * Sincroniza la tabla visual con el ArrayList juegosGuardados.
-     * Llamada desde: initialize(), agregarJuego(), aplicarCambios(), borrarJuego()
-     */
     private void actualizarTabla() {
-        tablaJuegos.getItems().setAll(juegosGuardados);
+        try {
+            juegosGuardados.clear();
+            juegosGuardados.addAll(repository.listarJuegos());
+            tablaJuegos.getItems().setAll(juegosGuardados);
+        } catch (RuntimeException e) {
+            System.err.println("No se pudieron cargar los juegos: " + e.getMessage());
+            tablaJuegos.getItems().clear();
+        }
     }
 
-    /**
-     * Muestra u oculta un botón y ajusta su espacio ocupado dentro de la ToolBar.
-     * Llamada desde: configurarSeleccionTabla(), verificarCambios(), volverAModoAgregar()
-     */
-    private void mostrarBoton(Button boton, boolean visible) {
-        boton.setVisible(visible);
-        boton.setManaged(visible);
+    private String mensajeError(RuntimeException e) {
+        String detalle = e.getMessage() != null ? e.getMessage() : "Error desconocido.";
+        if (detalle.contains("Duplicate entry")) {
+            return "Ya existe un juego registrado con ese nombre.";
+        }
+        return detalle;
+    }
+
+    private void mostrarError(String titulo, String mensaje) {
+        Alert alerta = new Alert(Alert.AlertType.ERROR);
+        alerta.setTitle("Error");
+        alerta.setHeaderText(titulo);
+        alerta.setContentText(mensaje);
+        alerta.showAndWait();
     }
 }
