@@ -13,9 +13,9 @@ import java.util.List;
 public class DaoJuego implements DaoInterface<Juego> {
 
     // 1. Consultas SQL
-    private final String create = "INSERT INTO `juego` (`nombre`, `juga_min`, `juga_max`, `puntos_vic`) VALUES (?, ?, ?, ?)";
+    private final String create = "INSERT INTO `juego` (`nombre`, `juga_min`, `juga_max`, `puntos_base`) VALUES (?, ?, ?, ?)";
     private final String read = "SELECT * FROM `juego`";
-    private final String update = "UPDATE `juego` SET `nombre` = ?, `juga_min` = ?, `juga_max` = ?, `puntos_vic` = ? WHERE `juego`.`id_juego` = ?";
+    private final String update = "UPDATE `juego` SET `nombre` = ?, `juga_min` = ?, `juga_max` = ?, `puntos_base` = ? WHERE `juego`.`id_juego` = ?";
     private final String delete = "DELETE FROM `juego` WHERE `juego`.`id_juego` = ?";
     private final String contarPartidas = "SELECT COUNT(*) FROM `partida` WHERE `juego_id_juego` = ?";
 
@@ -36,7 +36,7 @@ public class DaoJuego implements DaoInterface<Juego> {
                         rs.getString("nombre"),
                         rs.getInt("juga_min"),
                         rs.getInt("juga_max"),
-                        rs.getInt("puntos_vic")
+                        rs.getInt("puntos_base")
                 );
                 juegos.add(juego);
             }
@@ -83,11 +83,11 @@ public class DaoJuego implements DaoInterface<Juego> {
             throw new IllegalStateException("No se puede eliminar un juego con partidas registradas.");
         }
 
-        try (Connection connection = Conexion.getConnection()){
-            try (PreparedStatement ps = connection.prepareStatement(delete)){
-                ps.setInt(1, id);
-                ps.executeUpdate();
-            }
+        try (Connection connection = Conexion.getConnection();
+             PreparedStatement ps = connection.prepareStatement(delete)) {
+
+            ps.setInt(1, id);
+            ps.executeUpdate();
         } catch (SQLException e) {
             throw new RuntimeException(e);
         }
