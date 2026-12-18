@@ -112,7 +112,7 @@ public class JugadoresController {
 
         try {
             String nickname = txtNickname.getText().trim();
-            repository.insertarJugador(new Jugador(nickname, 0, 0));
+            repository.insertarJugador(new Jugador(nickname));
             actualizarTabla();
             limpiarFormulario();
             actualizarEstadoRegistro();
