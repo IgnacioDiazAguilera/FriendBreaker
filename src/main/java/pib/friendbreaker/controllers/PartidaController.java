@@ -31,16 +31,22 @@ public class PartidaController {
     @FXML private ComboBox<String> cbFiltroTipo;
 
     @FXML private ComboBox<String> idTipoJuego;
+    @FXML private ComboBox<String> cbEstado;
     @FXML private ComboBox<Juego> cbJuego;
     @FXML private MenuButton menuJugadores;
-    @FXML private ComboBox<Jugador> cbGanador;
+    @FXML private ComboBox<Object> cbGanador;
+    @FXML private ComboBox<String> cbDificultad;
+    @FXML private TextArea txtComentario;
 
     @FXML private TableView<Partida> tablaPartidas;
     @FXML private TableColumn<Partida, String> colId;
     @FXML private TableColumn<Partida, String> colTipo;
+    @FXML private TableColumn<Partida, String> colEstado;
     @FXML private TableColumn<Partida, String> colJuego;
     @FXML private TableColumn<Partida, String> colNumJugadores;
     @FXML private TableColumn<Partida, String> colGanador;
+    @FXML private TableColumn<Partida, String> colDificultad;
+    @FXML private TableColumn<Partida, String> colComentario;
 
     @FXML private Label lblEstadoEdicion;
 
@@ -49,9 +55,17 @@ public class PartidaController {
     private static final String TIPO_COMPETITIVO = "Competitivo";
     private static final String TIPO_COOPERATIVO = "Cooperativo";
 
-    // Valores temporales para campos que aún no están en Partida.fxml
-    private static final String ESTADO_DEFECTO = "Pendiente";
-    private static final String DIFICULTAD_DEFECTO = "Normal";
+    private static final String ESTADO_TERMINADA = "Terminada";
+    private static final String ESTADO_POR_JUGAR = "Por jugar";
+    private static final String ESTADO_PENDIENTE = "Pendiente";
+
+    private static final String RESULTADO_VICTORIA = "Victoria";
+    private static final String RESULTADO_DERROTA = "Derrota";
+    private static final List<String> OPCIONES_RESULTADO = List.of(RESULTADO_VICTORIA, RESULTADO_DERROTA);
+
+    private static final String DIFICULTAD_FACIL = "Fácil";
+    private static final String DIFICULTAD_NORMAL = "Normal";
+    private static final String DIFICULTAD_DIFICIL = "Difícil";
 
     private final Repository repository = new Repository();
     private final ArrayList<Partida> partidasGuardadas = new ArrayList<>();
@@ -75,11 +89,15 @@ public class PartidaController {
 
     private void configurarTabla() {
         colId.setCellValueFactory(data ->
-                new SimpleStringProperty(String.valueOf(data.getValue().getId()))
+                new SimpleStringProperty(String.valueOf(obtenerNumeroPartida(data.getValue())))
         );
         colTipo.setCellValueFactory(data ->
                 new SimpleStringProperty(data.getValue() instanceof PartidaCompetitiva ? TIPO_COMPETITIVO : TIPO_COOPERATIVO)
         );
+        colEstado.setCellValueFactory(data -> {
+            String estado = data.getValue().getEstado();
+            return new SimpleStringProperty(estado != null && !estado.isBlank() ? estado : "-");
+        });
         colJuego.setCellValueFactory(data -> {
             Juego juego = data.getValue().getJuego();
             return new SimpleStringProperty(juego != null ? juego.getNombre() : "-");
@@ -93,7 +111,21 @@ public class PartidaController {
                 Jugador ganador = competitiva.getGanador();
                 return new SimpleStringProperty(ganador != null ? ganador.getNickname() : "-");
             } else if (partida instanceof PartidaCooperativa cooperativa) {
-                return new SimpleStringProperty(cooperativa.isVictoria() ? "Victoria" : "Derrota");
+                return new SimpleStringProperty(cooperativa.isVictoria() ? RESULTADO_VICTORIA : RESULTADO_DERROTA);
+            }
+            return new SimpleStringProperty("-");
+        });
+        colDificultad.setCellValueFactory(data -> {
+            if (data.getValue() instanceof PartidaCooperativa cooperativa) {
+                String dificultad = cooperativa.getDificultad();
+                return new SimpleStringProperty(dificultad != null && !dificultad.isBlank() ? dificultad : "-");
+            }
+            return new SimpleStringProperty("-");
+        });
+        colComentario.setCellValueFactory(data -> {
+            if (data.getValue() instanceof PartidaCompetitiva competitiva) {
+                String comentario = competitiva.getComentario();
+                return new SimpleStringProperty(comentario != null && !comentario.isBlank() ? comentario : "");
             }
             return new SimpleStringProperty("-");
         });
@@ -111,8 +143,12 @@ public class PartidaController {
 
     private void configurarComboBoxes() {
         configurarComboBox(idTipoJuego, s -> s);
+        configurarComboBox(cbEstado, s -> s);
         configurarComboBox(cbJuego, Juego::getNombre);
-        configurarComboBox(cbGanador, Jugador::getNickname);
+        configurarComboBox(cbGanador, item ->
+                item instanceof Jugador jugador ? jugador.getNickname() : String.valueOf(item)
+        );
+        configurarComboBox(cbDificultad, s -> s);
         configurarComboBox(cbFiltroTipo, s -> s);
     }
 
@@ -145,6 +181,8 @@ public class PartidaController {
 
     private void cargarCatalogos() {
         idTipoJuego.setItems(FXCollections.observableArrayList(TIPO_COMPETITIVO, TIPO_COOPERATIVO));
+        cbEstado.setItems(FXCollections.observableArrayList(ESTADO_TERMINADA, ESTADO_POR_JUGAR, ESTADO_PENDIENTE));
+        cbDificultad.setItems(FXCollections.observableArrayList(DIFICULTAD_FACIL, DIFICULTAD_NORMAL, DIFICULTAD_DIFICIL));
 
         try {
             cbJuego.setItems(FXCollections.observableArrayList(repository.listarJuegos()));
@@ -164,7 +202,9 @@ public class PartidaController {
             CheckBox check = new CheckBox(jugador.getNickname());
             check.selectedProperty().addListener((obs, estabaMarcado, estaMarcado) -> {
                 if (!cargandoDatos) {
+                    cargandoDatos = true;
                     actualizarComboGanador();
+                    cargandoDatos = false;
                     actualizarEstadoRegistro();
                     verificarCambios();
                 }
@@ -188,7 +228,14 @@ public class PartidaController {
                 partidaSeleccionada = nuevaSeleccion;
                 cargarPartidaEnFormulario(nuevaSeleccion);
 
-                lblEstadoEdicion.setText("Editando partida " + nuevaSeleccion.getId());
+                int numero = obtenerNumeroPartida(nuevaSeleccion);
+                if (estaTerminada(nuevaSeleccion)) {
+                    lblEstadoEdicion.setText(nuevaSeleccion instanceof PartidaCompetitiva
+                            ? "Partida " + numero + " terminada (solo comentario editable)"
+                            : "Partida " + numero + " terminada (solo lectura)");
+                } else {
+                    lblEstadoEdicion.setText("Editando partida " + numero);
+                }
                 lblEstadoEdicion.setVisible(true);
 
                 mostrarBoton(btnAgregar, false);
@@ -206,6 +253,7 @@ public class PartidaController {
         idTipoJuego.setValue(esComp ? TIPO_COMPETITIVO : TIPO_COOPERATIVO);
         actualizarControlesPorTipo();
 
+        cbEstado.setValue(partida.getEstado());
         cbJuego.setValue(partida.getJuego() != null ? buscarJuegoPorId(partida.getJuego().getId()) : null);
 
         Set<Integer> idsParticipantes = obtenerIdsJugadores(partida.getJugadores());
@@ -217,9 +265,19 @@ public class PartidaController {
 
         if (partida instanceof PartidaCompetitiva competitiva) {
             Jugador ganador = competitiva.getGanador();
-            cbGanador.setValue(ganador != null ? buscarJugadorPorId(cbGanador.getItems(), ganador.getId()) : null);
+            cbGanador.setValue(ganador != null
+                    ? buscarJugadorPorId(obtenerJugadoresSeleccionados(), ganador.getId())
+                    : null);
+            cbDificultad.setValue(null);
+            txtComentario.setText(competitiva.getComentario() != null ? competitiva.getComentario() : "");
+        } else if (partida instanceof PartidaCooperativa cooperativa) {
+            cbGanador.setValue(cooperativa.isVictoria() ? RESULTADO_VICTORIA : RESULTADO_DERROTA);
+            cbDificultad.setValue(cooperativa.getDificultad());
+            txtComentario.clear();
         } else {
             cbGanador.setValue(null);
+            cbDificultad.setValue(null);
+            txtComentario.clear();
         }
 
         cargandoDatos = false;
@@ -237,10 +295,22 @@ public class PartidaController {
     private void configurarListenersDeCambios() {
         idTipoJuego.valueProperty().addListener((obs, oldVal, newVal) -> {
             if (!cargandoDatos) {
+                cargandoDatos = true;
                 actualizarControlesPorTipo();
+                actualizarComboGanador();
                 if (esCooperativo()) {
-                    cbGanador.setValue(null);
+                    txtComentario.clear();
+                } else if (esCompetitivo()) {
+                    cbDificultad.setValue(null);
                 }
+                cargandoDatos = false;
+                actualizarEstadoRegistro();
+                verificarCambios();
+            }
+        });
+
+        cbEstado.valueProperty().addListener((obs, oldVal, newVal) -> {
+            if (!cargandoDatos) {
                 actualizarEstadoRegistro();
                 verificarCambios();
             }
@@ -257,6 +327,19 @@ public class PartidaController {
         cbGanador.valueProperty().addListener((obs, oldVal, newVal) -> {
             if (!cargandoDatos) {
                 actualizarEstadoRegistro();
+                verificarCambios();
+            }
+        });
+
+        cbDificultad.valueProperty().addListener((obs, oldVal, newVal) -> {
+            if (!cargandoDatos) {
+                actualizarEstadoRegistro();
+                verificarCambios();
+            }
+        });
+
+        txtComentario.textProperty().addListener((obs, oldVal, newVal) -> {
+            if (!cargandoDatos) {
                 verificarCambios();
             }
         });
@@ -281,7 +364,16 @@ public class PartidaController {
 
     @FXML
     private void aplicarCambios(ActionEvent event) {
-        if (partidaSeleccionada == null || !formularioValido()) {
+        if (partidaSeleccionada == null) {
+            return;
+        }
+
+        if (estaTerminada(partidaSeleccionada)) {
+            actualizarSoloComentario();
+            return;
+        }
+
+        if (!formularioValido()) {
             return;
         }
 
@@ -292,6 +384,32 @@ public class PartidaController {
             volverAModoAgregar();
         } catch (RuntimeException e) {
             mostrarError("No se pudo actualizar la partida", e.getMessage());
+        }
+    }
+
+    private void actualizarSoloComentario() {
+        if (!(partidaSeleccionada instanceof PartidaCompetitiva competitiva)) {
+            return;
+        }
+
+        String texto = normalizarTexto(txtComentario.getText());
+        String comentario = texto.isEmpty() ? null : texto;
+        PartidaCompetitiva actualizada = new PartidaCompetitiva(
+                competitiva.getId(),
+                competitiva.getJuego(),
+                new ArrayList<>(competitiva.getJugadores()),
+                competitiva.getEstado(),
+                competitiva.getGanador(),
+                comentario
+        );
+
+        try {
+            repository.actualizarPartida(actualizada);
+            actualizarTabla();
+            tablaPartidas.getSelectionModel().clearSelection();
+            volverAModoAgregar();
+        } catch (RuntimeException e) {
+            mostrarError("No se pudo actualizar el comentario", e.getMessage());
         }
     }
 
@@ -335,6 +453,19 @@ public class PartidaController {
             return;
         }
 
+        if (estaTerminada(partidaSeleccionada)) {
+            if (partidaSeleccionada instanceof PartidaCompetitiva competitiva) {
+                boolean cambioComentario = !Objects.equals(
+                        normalizarTexto(txtComentario.getText()),
+                        normalizarTexto(competitiva.getComentario())
+                );
+                mostrarBoton(btnAplicarCambios, cambioComentario);
+            } else {
+                mostrarBoton(btnAplicarCambios, false);
+            }
+            return;
+        }
+
         boolean mismaClase = (esCompetitivo() && partidaSeleccionada instanceof PartidaCompetitiva)
                 || (esCooperativo() && partidaSeleccionada instanceof PartidaCooperativa);
 
@@ -346,14 +477,23 @@ public class PartidaController {
         Integer idJuegoActual = cbJuego.getValue() != null ? cbJuego.getValue().getId() : null;
         Integer idJuegoPrevio = partidaSeleccionada.getJuego() != null ? partidaSeleccionada.getJuego().getId() : null;
 
-        boolean huboCambio = !Objects.equals(idJuegoActual, idJuegoPrevio)
+        boolean huboCambio = !Objects.equals(cbEstado.getValue(), partidaSeleccionada.getEstado())
+                || !Objects.equals(idJuegoActual, idJuegoPrevio)
                 || !Objects.equals(obtenerIdsJugadores(obtenerJugadoresSeleccionados()),
                 obtenerIdsJugadores(partidaSeleccionada.getJugadores()));
 
         if (partidaSeleccionada instanceof PartidaCompetitiva competitiva) {
-            Integer idGanadorActual = cbGanador.getValue() != null ? cbGanador.getValue().getId() : null;
+            Jugador ganadorActual = obtenerGanadorSeleccionado();
+            Integer idGanadorActual = ganadorActual != null ? ganadorActual.getId() : null;
             Integer idGanadorPrevio = competitiva.getGanador() != null ? competitiva.getGanador().getId() : null;
-            huboCambio = huboCambio || !Objects.equals(idGanadorActual, idGanadorPrevio);
+            huboCambio = huboCambio
+                    || !Objects.equals(idGanadorActual, idGanadorPrevio)
+                    || !Objects.equals(normalizarTexto(txtComentario.getText()), normalizarTexto(competitiva.getComentario()));
+        } else if (partidaSeleccionada instanceof PartidaCooperativa cooperativa) {
+            boolean victoriaActual = RESULTADO_VICTORIA.equals(cbGanador.getValue());
+            huboCambio = huboCambio
+                    || victoriaActual != cooperativa.isVictoria()
+                    || !Objects.equals(cbDificultad.getValue(), cooperativa.getDificultad());
         }
 
         mostrarBoton(btnAplicarCambios, huboCambio && formularioValido());
@@ -375,11 +515,14 @@ public class PartidaController {
     private void limpiarFormulario() {
         cargandoDatos = true;
         idTipoJuego.setValue(null);
+        cbEstado.setValue(null);
         cbJuego.setValue(null);
         for (CheckBox check : checkBoxesJugadores.keySet()) {
             check.setSelected(false);
         }
         cbGanador.setValue(null);
+        cbDificultad.setValue(null);
+        txtComentario.clear();
         actualizarControlesPorTipo();
         actualizarComboGanador();
         cargandoDatos = false;
@@ -388,24 +531,22 @@ public class PartidaController {
     private Partida construirPartida(int id, boolean conId) {
         Juego juego = cbJuego.getValue();
         ArrayList<Jugador> jugadores = obtenerJugadoresSeleccionados();
-        String estado = (conId && partidaSeleccionada != null)
-                ? partidaSeleccionada.getEstado()
-                : ESTADO_DEFECTO;
+        String estado = cbEstado.getValue();
 
         if (esCompetitivo()) {
-            Jugador ganador = cbGanador.getValue();
-            String comentario = (conId && partidaSeleccionada instanceof PartidaCompetitiva pc)
-                    ? pc.getComentario()
-                    : null;
+            Jugador ganador = obtenerGanadorSeleccionado();
+            String comentario = null;
+            if (conId && partidaSeleccionada instanceof PartidaCompetitiva) {
+                String texto = normalizarTexto(txtComentario.getText());
+                comentario = texto.isEmpty() ? null : texto;
+            }
             return conId
                     ? new PartidaCompetitiva(id, juego, jugadores, estado, ganador, comentario)
                     : new PartidaCompetitiva(juego, jugadores, estado, ganador, comentario);
         }
 
-        boolean victoria = conId && partidaSeleccionada instanceof PartidaCooperativa pco && pco.isVictoria();
-        String dificultad = (conId && partidaSeleccionada instanceof PartidaCooperativa pco)
-                ? pco.getDificultad()
-                : DIFICULTAD_DEFECTO;
+        boolean victoria = RESULTADO_VICTORIA.equals(cbGanador.getValue());
+        String dificultad = cbDificultad.getValue();
         return conId
                 ? new PartidaCooperativa(id, juego, jugadores, estado, victoria, dificultad)
                 : new PartidaCooperativa(juego, jugadores, estado, victoria, dificultad);
@@ -422,7 +563,7 @@ public class PartidaController {
 
     private boolean formularioValido() {
         Juego juego = cbJuego.getValue();
-        if (idTipoJuego.getValue() == null || juego == null) {
+        if (idTipoJuego.getValue() == null || cbEstado.getValue() == null || juego == null) {
             return false;
         }
 
@@ -432,28 +573,54 @@ public class PartidaController {
         }
 
         if (esCompetitivo()) {
-            return cbGanador.getValue() != null;
+            return obtenerGanadorSeleccionado() != null;
         }
-        return esCooperativo();
+        if (esCooperativo()) {
+            boolean resultadoValido = RESULTADO_VICTORIA.equals(cbGanador.getValue())
+                    || RESULTADO_DERROTA.equals(cbGanador.getValue());
+            return resultadoValido && cbDificultad.getValue() != null;
+        }
+        return false;
     }
 
     private void actualizarControlesPorTipo() {
-        boolean mostrarGanador = !esCooperativo();
-        cbGanador.setVisible(mostrarGanador);
-        cbGanador.setManaged(mostrarGanador);
+        boolean mostrarDificultad = esCooperativo();
+        cbDificultad.setVisible(mostrarDificultad);
+        cbDificultad.setManaged(mostrarDificultad);
+
+        boolean mostrarComentario = partidaSeleccionada instanceof PartidaCompetitiva && esCompetitivo();
+        txtComentario.setVisible(mostrarComentario);
+        txtComentario.setManaged(mostrarComentario);
+
+        boolean bloquearCampos = estaTerminada(partidaSeleccionada);
+        idTipoJuego.setDisable(bloquearCampos);
+        cbEstado.setDisable(bloquearCampos);
+        cbJuego.setDisable(bloquearCampos);
+        menuJugadores.setDisable(bloquearCampos);
+        cbGanador.setDisable(bloquearCampos);
+        cbDificultad.setDisable(bloquearCampos);
     }
 
     private void actualizarComboGanador() {
-        Jugador ganadorPrevio = cbGanador.getValue();
-        ArrayList<Jugador> seleccionados = obtenerJugadoresSeleccionados();
+        Object ganadorPrevio = cbGanador.getValue();
 
-        ObservableList<Jugador> opcionesGanador = FXCollections.observableArrayList(seleccionados);
-        cbGanador.setItems(opcionesGanador);
-
-        if (esCompetitivo() && ganadorPrevio != null) {
-            cbGanador.setValue(buscarJugadorPorId(opcionesGanador, ganadorPrevio.getId()));
+        if (esCooperativo()) {
+            if (!cbGanador.getItems().equals(OPCIONES_RESULTADO)) {
+                cbGanador.setItems(FXCollections.observableArrayList(OPCIONES_RESULTADO));
+            }
+            if (!RESULTADO_VICTORIA.equals(ganadorPrevio) && !RESULTADO_DERROTA.equals(ganadorPrevio)) {
+                cbGanador.setValue(null);
+            }
         } else {
-            cbGanador.setValue(null);
+            ArrayList<Jugador> seleccionados = obtenerJugadoresSeleccionados();
+            ObservableList<Object> opcionesGanador = FXCollections.observableArrayList(seleccionados);
+            cbGanador.setItems(opcionesGanador);
+
+            if (esCompetitivo() && ganadorPrevio instanceof Jugador jugadorPrevio) {
+                cbGanador.setValue(buscarJugadorPorId(seleccionados, jugadorPrevio.getId()));
+            } else {
+                cbGanador.setValue(null);
+            }
         }
 
         actualizarTextoJugadores();
@@ -469,12 +636,20 @@ public class PartidaController {
                 : seleccionados + " jugador(es)" + rango);
     }
 
+    private boolean estaTerminada(Partida partida) {
+        return partida != null && ESTADO_TERMINADA.equalsIgnoreCase(partida.getEstado());
+    }
+
     private boolean esCompetitivo() {
         return TIPO_COMPETITIVO.equals(idTipoJuego.getValue());
     }
 
     private boolean esCooperativo() {
         return TIPO_COOPERATIVO.equals(idTipoJuego.getValue());
+    }
+
+    private Jugador obtenerGanadorSeleccionado() {
+        return cbGanador.getValue() instanceof Jugador jugador ? jugador : null;
     }
 
     private ArrayList<Jugador> obtenerJugadoresSeleccionados() {
@@ -504,6 +679,19 @@ public class PartidaController {
         return null;
     }
 
+    private int obtenerNumeroPartida(Partida partida) {
+        for (int i = 0; i < partidasGuardadas.size(); i++) {
+            if (partidasGuardadas.get(i) == partida) {
+                return i + 1;
+            }
+        }
+        return partida.getId();
+    }
+
+    private String normalizarTexto(String texto) {
+        return texto == null ? "" : texto.trim();
+    }
+
     private void actualizarTabla() {
         try {
             partidasGuardadas.clear();
@@ -531,6 +719,7 @@ public class PartidaController {
         }
 
         tablaPartidas.getItems().setAll(filtradas);
+        tablaPartidas.refresh();
     }
 
     private void mostrarError(String titulo, String mensaje) {
