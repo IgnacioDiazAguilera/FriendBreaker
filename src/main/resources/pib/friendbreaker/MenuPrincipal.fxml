@@ -40,9 +40,9 @@
                         </Label>
                         <TableView fx:id="tablaClasificacion" VBox.vgrow="ALWAYS">
                             <columns>
+                                <TableColumn fx:id="colOrden" prefWidth="60.0" text="Orden" />
                                 <TableColumn fx:id="colJugador" prefWidth="90.0" text="Jugador" />
                                 <TableColumn fx:id="colPuntaje" prefWidth="65.0" text="Puntaje" />
-                                <TableColumn fx:id="colOrden" prefWidth="60.0" text="Orden" />
                                 <TableColumn fx:id="colVictorias" prefWidth="65.0" text="Victorias" />
                                 <TableColumn fx:id="colPrestigio" prefWidth="65.0" text="Prestigio" />
                             </columns>
