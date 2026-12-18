@@ -90,7 +90,7 @@ public class PartidaController {
 
     private void configurarTabla() {
         colId.setCellValueFactory(data ->
-                new SimpleStringProperty(String.valueOf(obtenerNumeroPartida(data.getValue())))
+                new SimpleStringProperty(obtenerCodigoPartida(data.getValue()))
         );
         colTipo.setCellValueFactory(data ->
                 new SimpleStringProperty(data.getValue() instanceof PartidaCompetitiva ? TIPO_COMPETITIVO : TIPO_COOPERATIVO)
@@ -236,7 +236,7 @@ public class PartidaController {
                 partidaSeleccionada = nuevaSeleccion;
                 cargarPartidaEnFormulario(nuevaSeleccion);
 
-                int numero = obtenerNumeroPartida(nuevaSeleccion);
+                String numero = obtenerCodigoPartida(nuevaSeleccion);
                 if (estaTerminada(nuevaSeleccion)) {
                     lblEstadoEdicion.setText(nuevaSeleccion instanceof PartidaCompetitiva
                             ? "Partida " + numero + " terminada (solo comentario editable)"
@@ -734,13 +734,15 @@ public class PartidaController {
         return null;
     }
 
-    private int obtenerNumeroPartida(Partida partida) {
-        for (int i = 0; i < partidasGuardadas.size(); i++) {
-            if (partidasGuardadas.get(i) == partida) {
-                return i + 1;
-            }
+    // C5: código de la partida = prefijo según el tipo + id de la base con 4 dígitos (ej: COM0005, COP0012)
+    private String obtenerCodigoPartida(Partida partida) {
+        String prefijo;
+        if (partida instanceof PartidaCompetitiva) {
+            prefijo = "COM";
+        } else {
+            prefijo = "COP";
         }
-        return partida.getId();
+        return prefijo + String.format("%04d", partida.getId());
     }
 
     private String normalizarTexto(String texto) {
