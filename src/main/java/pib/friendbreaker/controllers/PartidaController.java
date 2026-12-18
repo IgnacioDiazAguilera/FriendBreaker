@@ -353,7 +353,14 @@ public class PartidaController {
         }
 
         try {
-            repository.insertarPartida(construirPartida(0, false));
+            Partida nueva = construirPartida(0, false);
+            repository.insertarPartida(nueva);
+
+            if (estaTerminada(nueva)) {
+                repository.repartirPuntos(nueva);
+                recargarJugadores();
+            }
+
             actualizarTabla();
             limpiarFormulario();
             actualizarEstadoRegistro();
@@ -378,13 +385,27 @@ public class PartidaController {
         }
 
         try {
-            repository.actualizarPartida(construirPartida(partidaSeleccionada.getId(), true));
+            Partida actualizada = construirPartida(partidaSeleccionada.getId(), true);
+            repository.actualizarPartida(actualizada);
+
+            if (estaTerminada(actualizada)) {
+                repository.repartirPuntos(actualizada);
+                recargarJugadores();
+            }
+
             actualizarTabla();
             tablaPartidas.getSelectionModel().clearSelection();
             volverAModoAgregar();
         } catch (RuntimeException e) {
             mostrarError("No se pudo actualizar la partida", e.getMessage());
         }
+    }
+
+    // Después de repartir, se vuelven a traer los jugadores con sus puntos actualizados
+    private void recargarJugadores() {
+        cargandoDatos = true;
+        cargarMenuJugadores(repository.listarJugadores());
+        cargandoDatos = false;
     }
 
     private void actualizarSoloComentario() {
