@@ -43,7 +43,7 @@
                         <TableColumn fx:id="colNombre" prefWidth="140.0" text="Juego" />
                         <TableColumn fx:id="colMinJugadores" prefWidth="95.0" text="Mín. Jugadores" />
                         <TableColumn fx:id="colMaxJugadores" prefWidth="95.0" text="Máx. Jugadores" />
-                        <TableColumn fx:id="colPuntosVictoria" prefWidth="100.0" text="Pts. Victoria" />
+                        <TableColumn fx:id="colPuntosVictoria" prefWidth="100.0" text="Pts. Base" />
                     </columns>
                     <columnResizePolicy>
                         <TableView fx:constant="CONSTRAINED_RESIZE_POLICY" />

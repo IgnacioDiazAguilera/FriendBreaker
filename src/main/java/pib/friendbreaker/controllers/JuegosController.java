@@ -39,8 +39,8 @@ public class JuegosController {
     private static final int MAX_LARGO_NOMBRE = 40;
     private static final int MIN_JUGADORES_PERMITIDO = 2;
     private static final int MAX_JUGADORES_PERMITIDO = 8;
-    private static final int MIN_PUNTOS_VIC = 5;
-    private static final int MAX_PUNTOS_VIC = 30;
+    private static final int MIN_PUNTOS_BASE = 5;
+    private static final int MAX_PUNTOS_BASE = 30;
 
     private final Repository repository = new Repository();
     private final ArrayList<Juego> juegosGuardados = new ArrayList<>();
