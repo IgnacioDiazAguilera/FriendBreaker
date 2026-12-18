@@ -21,6 +21,8 @@ public class DaoJugador implements DaoInterface<Jugador>{
     private String update ="UPDATE `jugador` SET `nickname`= ?,`pts`= ?,`prestigio`= ? WHERE `id_jugador` = ?";
     private String delete ="DELETE FROM `jugador` WHERE `id_jugador` = ?";
 
+    private String calcularVictorias ="SELECT COUNT(*) FROM parti WHERE jugador_id_jugador = ? AND ganador = 1;";
+
 
     @Override
     public List<Jugador> listar() {
@@ -82,6 +84,23 @@ public class DaoJugador implements DaoInterface<Jugador>{
             try (PreparedStatement ps = connection.prepareStatement(delete)){
                 ps.setInt(1,id);
                 ps.executeUpdate();
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+
+    }
+    public int calcularVictorias(int id){
+        try (Connection connection = Conexion.getConnection()){
+            try (PreparedStatement ps = connection.prepareStatement(calcularVictorias)){
+                ps.setInt(1,id);
+                try (ResultSet rs =ps.executeQuery()){
+                    if (rs.next()) {
+                        return rs.getInt(1);
+                    }else{
+                        return 0;
+                    }
+                }
             }
         } catch (SQLException e) {
             throw new RuntimeException(e);
