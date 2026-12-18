@@ -198,14 +198,14 @@ public class DaoPartida implements DaoInterface<Partida> {
                 if (partida instanceof PartidaCompetitiva competitiva) {
                     if (competitiva.getGanador() != null) {
                         gano = competitiva.getGanador().getId() == jugador.getId();
-                    } else {
-                        gano = ((PartidaCooperativa) partida).isVictoria();
                     }
-                    ps.setInt(1, partida.getId());
-                    ps.setInt(2, jugador.getId());
-                    ps.setBoolean(3, gano);
-                    ps.execute();
+                } else if (partida instanceof PartidaCooperativa cooperativa) {
+                    gano = cooperativa.isVictoria();
                 }
+                ps.setInt(1, partida.getId());
+                ps.setInt(2, jugador.getId());
+                ps.setBoolean(3, gano);
+                ps.execute();
             }
         }
     }

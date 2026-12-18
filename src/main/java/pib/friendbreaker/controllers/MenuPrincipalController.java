@@ -98,7 +98,7 @@ public class MenuPrincipalController {
         jugadores.addAll(repo.listarJugadores());
         jugadores.sort(
                 Comparator.comparingInt(Jugador::getPrestigio).reversed()
-                        .thenComparingInt(Jugador::getPts).reversed()
+                        .thenComparing(Comparator.comparingInt(Jugador::getPts).reversed())
         );
         tablaClasificacion.setItems(jugadores);
 
